@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="x-dns-prefetch-control" content="off">
+<meta name="viewport" content="width=device-width">
+<title>Student Manager App</title>
+<style>
+body{max-width:46rem;margin:2rem auto;padding:0 1rem;font:16px/1.6 system-ui,sans-serif;color:#1f1e1d;background:#fff;overflow-wrap:break-word}
+p,h1,h2,h3,h4,h5,h6,li,td,th,figcaption{unicode-bidi:plaintext}
+h1,h2,h3,h4,h5,h6{line-height:1.3}
+img{max-width:100%;height:auto}
+.crop{display:inline-block;position:relative;overflow:hidden;max-width:100%}
+.crop img{position:absolute;max-width:none}
+figure{margin:1.5rem 0}
+figcaption{color:#5e5d59;font-size:.875rem}
+[data-align=center]{display:block;margin-inline:auto;text-align:center}
+[data-align=right]{display:block;margin-left:auto;text-align:right}
+table{border-collapse:collapse;margin:1rem 0}
+th,td{border:1px solid #d1cfc5;padding:.4rem .6rem;vertical-align:top}
+th{background:#f5f4ed;text-align:start}
+table[data-door-borders] :is(th,td){border-width:0}
+table[data-door-borders=horizontal] :is(th,td){border-block-width:1px}
+pre,code{font-family:ui-monospace,monospace;font-size:.875em;background:#f5f4ed}
+pre{padding:1rem;white-space:pre-wrap}
+pre code{font-size:inherit}
+blockquote{margin-inline:0;padding-inline-start:1rem;border-inline-start:3px solid #d1cfc5}
+blockquote[data-callout]{position:relative;padding:10px 16px 10px 44px;border:0;border-radius:12px;background:14px 13px/20px no-repeat;color:#1f1e1d;color-scheme:light;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+blockquote[data-callout=info]{background-color:#e5effb;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%231757ac' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10' cy='10' r='7.376'/%3E%3Ccircle cx='10' cy='6.5' r='.375' fill='%231757ac'/%3E%3Cpath d='M10 9.63V13.38'/%3E%3C/svg%3E")}
+blockquote[data-callout=success]{background-color:#def2e0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23006c10' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='10' cy='10' r='7.375'/%3E%3Cpath d='M6.75 10.375L9.25 13.125L13.25 7.375'/%3E%3C/svg%3E")}
+blockquote[data-callout=warning]{background-color:#fef6e3;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23794c02' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15.958 11.5L12.727 6.24C11.824 4.77 11.373 4.04 10.794 3.79C10.287 3.57 9.713 3.57 9.206 3.79C8.627 4.04 8.176 4.77 7.273 6.24L4.042 11.5C3.063 13.09 2.574 13.89 2.63 14.55C2.679 15.12 2.972 15.64 3.434 15.98C3.964 16.38 4.899 16.38 6.769 16.38L13.231 16.38C15.101 16.38 16.036 16.38 16.566 15.98C17.028 15.64 17.321 15.12 17.37 14.55C17.426 13.89 16.937 13.09 15.958 11.5ZM10 7.62V10.38'/%3E%3Ccircle cx='10' cy='13' r='.375' fill='%23794c02'/%3E%3C/svg%3E")}
+.callout-lead{position:absolute;left:14px;opacity:0}
+blockquote[data-callout]>:first-child{margin-top:0}
+blockquote[data-callout]>:last-child{margin-bottom:0}
+li>p{margin:.25rem 0}
+li[data-checked]{list-style:none}
+li[data-checked]>:is(p,h1,h2,h3,h4,h5,h6):first-child{display:inline}
+mark{background:#fde5b4}
+mark[data-color=green]{background:#c7eac5}
+mark[data-color=blue]{background:#cfe2f9}
+mark[data-color=pink]{background:#f7d3e0}
+mark[data-color=purple]{background:#e0dcf8}
+mark[data-color=grey]{background:#e1e1de}
+mark[data-color=red]{background:#f9bebe}
+mark[data-color=orange]{background:#f7d9ca}
+mark[data-color=teal]{background:#bfeee5}
+[data-bg-deep]{color-scheme:dark;color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+[data-bg-deep] a[href]{color:light-dark(#00e,#9dc8f7)}
+[data-bg-deep] code{background:#fff3;background:light-dark(#f5f4ed,#fff3)}
+a mark[data-bg-deep]{text-decoration:underline}
+[data-bg-deep] figcaption{color:inherit}
+[data-bg-deep] :is(pre,:is(mark,th,[data-bg]):not([data-bg-deep])){color-scheme:light;color:#1f1e1d}
+[data-text-color=red]{color:#a42528;color:light-dark(#a42528,#f17778)}
+[data-text-color=yellow]{color:#895902;color:light-dark(#895902,#e49c06)}
+[data-text-color=green]{color:#006c10;color:light-dark(#006c10,#53c556)}
+[data-text-color=teal]{color:#006674;color:light-dark(#006674,#00c2c9)}
+[data-text-color=purple]{color:#5437b8;color:light-dark(#5437b8,#a89af0)}
+[data-text-color=grey]{color:#5e5e5e;color:light-dark(#5e5e5e,#a4a4a4)}
+[data-text-color=orange]{color:#90370f;color:light-dark(#90370f,#f18a59)}
+[data-text-color=pink]{color:#902552;color:light-dark(#902552,#ee7fac)}
+@supports not (color:light-dark(#000,#fff)){[data-bg-deep] [data-text-color]{color:inherit}}
+[data-door-font=sans]{font-family:system-ui}
+[data-door-font=serif]{font-family:Georgia}
+[data-door-font=mono]{font-family:ui-monospace}
+[data-door-font=arial]{font-family:Arial}
+[data-door-font=courier]{font-family:Courier New}
+[data-door-font=georgia]{font-family:Georgia}
+[data-door-font=helvetica]{font-family:Helvetica}
+[data-door-font=times]{font-family:Times New Roman}
+[data-door-font=verdana]{font-family:Verdana}
+</style>
+</head>
+<body>
+<h1 id="student-carry">Student Carry</h1>
+<p>এই কোডটা কপি করে একটা ফাইলে সেভ করো, নাম দাও <code>index.html</code>। তারপর ফোনের ব্রাউজারে ওপেন করলেই অ্যাপ চলবে। ডেটা ফোনের ব্রাউজারেই সেভ থাকবে।</p>
+<pre><code class="language-html">&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;bn&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;UTF-8&quot;&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
+&lt;title&gt;Student Carry&lt;/title&gt;
+&lt;style&gt;
+  :root { --main: #2d6cdf; }
+  body { font-family: sans-serif; margin: 0; background: #f2f4f8; }
+  header { background: var(--main); color: #fff; padding: 12px; display: flex; align-items: center; justify-content: space-between; }
+  header .brand { display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: bold; }
+  header img { height: 32px; width: 32px; border-radius: 6px; object-fit: cover; }
+  header button { width: auto; background: rgba(255,255,255,.25); padding: 6px 12px; margin: 0; }
+  .wrap { padding: 12px; max-width: 600px; margin: auto; }
+  input, select, textarea, button { width: 100%; padding: 10px; margin: 5px 0; font-size: 16px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 8px; }
+  button { background: var(--main); color: #fff; border: none; }
+  button.red { background: #d9534f; }
+  button.gray { background: #777; }
+  button.green { background: #25a244; }
+  .card { background: #fff; padding: 12px; margin: 10px 0; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+  .bar { background: #fff; display: flex; align-items: center; gap: 12px; padding: 8px 12px; margin: 6px 0; border-radius: 30px; box-shadow: 0 1px 3px rgba(0,0,0,.15); cursor: pointer; }
+  .bar img, .avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: #ddd; }
+  .bar .t { font-size: 17px; }
+  .bar small { color: #555; }
+  .big { width: 110px; height: 110px; border-radius: 50%; object-fit: cover; display: block; margin: 0 auto 8px; background: #ddd; }
+  .row { display: flex; gap: 8px; }
+  .row &gt; * { flex: 1; }
+  h3 { margin: 4px 0; }
+  small { color: #555; }
+  .hidden { display: none; }
+  .center { text-align: center; }
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+
+&lt;header&gt;
+  &lt;div class=&quot;brand&quot;&gt;&lt;img id=&quot;logoImg&quot; class=&quot;hidden&quot;&gt;&lt;span id=&quot;appName&quot;&gt;Student Carry&lt;/span&gt;&lt;/div&gt;
+  &lt;button id=&quot;topBtn&quot; onclick=&quot;goSettings()&quot;&gt;সেটিংস&lt;/button&gt;
+&lt;/header&gt;
+
+&lt;div class=&quot;wrap&quot;&gt;
+
+  &lt;!-- লগইন --&gt;
+  &lt;div id=&quot;loginView&quot;&gt;
+    &lt;div class=&quot;card&quot;&gt;
+      &lt;h3&gt;লগইন করুন&lt;/h3&gt;
+      &lt;input id=&quot;loginUser&quot; placeholder=&quot;ইউজারনেম&quot;&gt;
+      &lt;input id=&quot;loginPass&quot; type=&quot;password&quot; placeholder=&quot;পাসওয়ার্ড&quot;&gt;
+      &lt;button onclick=&quot;doLogin()&quot;&gt;লগইন&lt;/button&gt;
+      &lt;small&gt;শিক্ষকরা অ্যাডমিনের দেওয়া ইউজারনেম ও পাসওয়ার্ড দিয়ে ঢুকবেন।&lt;/small&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+
+  &lt;!-- স্টুডেন্ট তালিকা --&gt;
+  &lt;div id=&quot;listView&quot; class=&quot;hidden&quot;&gt;
+    &lt;input id=&quot;search&quot; placeholder=&quot;নাম বা রোল দিয়ে খুঁজুন&quot; oninput=&quot;renderList()&quot;&gt;
+    &lt;button onclick=&quot;showForm()&quot;&gt;+ নতুন স্টুডেন্ট যোগ করুন&lt;/button&gt;
+    &lt;div id=&quot;list&quot;&gt;&lt;/div&gt;
+  &lt;/div&gt;
+
+  &lt;!-- স্টুডেন্ট ফর্ম --&gt;
+  &lt;div id=&quot;formView&quot; class=&quot;hidden&quot;&gt;
+    &lt;div class=&quot;card&quot;&gt;
+      &lt;h3 id=&quot;formTitle&quot;&gt;নতুন স্টুডেন্ট&lt;/h3&gt;
+      &lt;img id=&quot;photoPrev&quot; class=&quot;big hidden&quot;&gt;
+      &lt;input id=&quot;photo&quot; type=&quot;file&quot; accept=&quot;image/*&quot; onchange=&quot;readPhoto(this)&quot;&gt;
+      &lt;input id=&quot;name&quot; placeholder=&quot;স্টুডেন্টের নাম&quot;&gt;
+      &lt;input id=&quot;roll&quot; placeholder=&quot;রোল নম্বর&quot;&gt;
+      &lt;input id=&quot;cls&quot; placeholder=&quot;ক্লাস&quot;&gt;
+      &lt;input id=&quot;father&quot; placeholder=&quot;বাবার নাম&quot;&gt;
+      &lt;input id=&quot;mother&quot; placeholder=&quot;মায়ের নাম&quot;&gt;
+      &lt;input id=&quot;phone&quot; type=&quot;tel&quot; placeholder=&quot;মোবাইল নম্বর&quot;&gt;
+      &lt;input id=&quot;whatsapp&quot; type=&quot;tel&quot; placeholder=&quot;হোয়াটসঅ্যাপ নম্বর (দেশের কোডসহ, যেমন 88017XXXXXXXX)&quot;&gt;
+      &lt;input id=&quot;address&quot; placeholder=&quot;ঠিকানা&quot;&gt;
+      &lt;button onclick=&quot;saveStudent()&quot;&gt;সেভ করুন&lt;/button&gt;
+      &lt;button class=&quot;gray&quot; onclick=&quot;showList()&quot;&gt;ফিরে যান&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+
+  &lt;!-- স্টুডেন্ট প্রোফাইল --&gt;
+  &lt;div id=&quot;detailView&quot; class=&quot;hidden&quot;&gt;
+    &lt;div class=&quot;card center&quot; id=&quot;info&quot;&gt;&lt;/div&gt;
+
+    &lt;div class=&quot;card&quot;&gt;
+      &lt;h3&gt;পরীক্ষার ফলাফল&lt;/h3&gt;
+      &lt;input id=&quot;exam&quot; placeholder=&quot;পরীক্ষার নাম (যেমন: অর্ধবার্ষিক)&quot;&gt;
+      &lt;div class=&quot;row&quot;&gt;
+        &lt;input id=&quot;marks&quot; type=&quot;number&quot; placeholder=&quot;প্রাপ্ত নম্বর&quot;&gt;
+        &lt;input id=&quot;total&quot; type=&quot;number&quot; placeholder=&quot;পূর্ণ নম্বর&quot;&gt;
+      &lt;/div&gt;
+      &lt;button onclick=&quot;addResult()&quot;&gt;ফলাফল যোগ করুন&lt;/button&gt;
+      &lt;div id=&quot;results&quot;&gt;&lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;card&quot;&gt;
+      &lt;h3&gt;উপস্থিতি&lt;/h3&gt;
+      &lt;input id=&quot;attDate&quot; type=&quot;date&quot;&gt;
+      &lt;select id=&quot;attStatus&quot;&gt;
+        &lt;option value=&quot;উপস্থিত&quot;&gt;উপস্থিত&lt;/option&gt;
+        &lt;option value=&quot;অনুপস্থিত&quot;&gt;অনুপস্থিত&lt;/option&gt;
+        &lt;option value=&quot;ছুটি&quot;&gt;ছুটি&lt;/option&gt;
+      &lt;/select&gt;
+      &lt;button onclick=&quot;addAttendance()&quot;&gt;উপস্থিতি যোগ করুন&lt;/button&gt;
+      &lt;small id=&quot;attSummary&quot;&gt;&lt;/small&gt;
+      &lt;div id=&quot;attList&quot;&gt;&lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;card&quot;&gt;
+      &lt;h3&gt;আচরণের রেটিং&lt;/h3&gt;
+      &lt;select id=&quot;rating&quot;&gt;
+        &lt;option value=&quot;5&quot;&gt;৫ - অসাধারণ&lt;/option&gt;
+        &lt;option value=&quot;4&quot;&gt;৪ - ভালো&lt;/option&gt;
+        &lt;option value=&quot;3&quot;&gt;৩ - মোটামুটি&lt;/option&gt;
+        &lt;option value=&quot;2&quot;&gt;২ - উন্নতি দরকার&lt;/option&gt;
+        &lt;option value=&quot;1&quot;&gt;১ - খারাপ&lt;/option&gt;
+      &lt;/select&gt;
+      &lt;textarea id=&quot;note&quot; rows=&quot;2&quot; placeholder=&quot;মন্তব্য&quot;&gt;&lt;/textarea&gt;
+      &lt;button onclick=&quot;addBehavior()&quot;&gt;রেটিং যোগ করুন&lt;/button&gt;
+      &lt;small id=&quot;behSummary&quot;&gt;&lt;/small&gt;
+      &lt;div id=&quot;behList&quot;&gt;&lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;button onclick=&quot;editStudent()&quot;&gt;তথ্য এডিট করুন&lt;/button&gt;
+    &lt;button class=&quot;red&quot; onclick=&quot;deleteStudent()&quot;&gt;স্টুডেন্ট মুছুন&lt;/button&gt;
+    &lt;button class=&quot;gray&quot; onclick=&quot;showList()&quot;&gt;ফিরে যান&lt;/button&gt;
+  &lt;/div&gt;
+
+  &lt;!-- সেটিংস (লুকানো অ্যাডমিন পথ) --&gt;
+  &lt;div id=&quot;settingsView&quot; class=&quot;hidden&quot;&gt;
+    &lt;div class=&quot;card&quot;&gt;
+      &lt;h3&gt;সেটিংস&lt;/h3&gt;
+      &lt;button onclick=&quot;showStep(&#39;stepRes&#39;)&quot;&gt;বাংলাদেশ&lt;/button&gt;
+      &lt;div id=&quot;stepRes&quot; class=&quot;hidden&quot;&gt;
+        &lt;button onclick=&quot;showStep(&#39;stepAtt&#39;)&quot;&gt;রেসিডেন্সিয়াল&lt;/button&gt;
+      &lt;/div&gt;
+      &lt;div id=&quot;stepAtt&quot; class=&quot;hidden&quot;&gt;
+        &lt;button onclick=&quot;showStep(&#39;stepAdmin&#39;)&quot;&gt;অ্যাটেন্টিভ&lt;/button&gt;
+      &lt;/div&gt;
+      &lt;div id=&quot;stepAdmin&quot; class=&quot;hidden&quot;&gt;
+        &lt;button class=&quot;green&quot; onclick=&quot;adminLogin()&quot;&gt;অ্যাডমিন&lt;/button&gt;
+      &lt;/div&gt;
+      &lt;button class=&quot;gray&quot; onclick=&quot;backFromSettings()&quot;&gt;ফিরে যান&lt;/button&gt;
+      &lt;button class=&quot;red&quot; onclick=&quot;logout()&quot;&gt;লগআউট&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+
+  &lt;!-- অ্যাডমিন প্যানেল --&gt;
+  &lt;div id=&quot;adminView&quot; class=&quot;hidden&quot;&gt;
+    &lt;div class=&quot;card&quot;&gt;
+      &lt;h3&gt;অ্যাপ কন্ট্রোল&lt;/h3&gt;
+      &lt;input id=&quot;setName&quot; placeholder=&quot;অ্যাপের নাম&quot;&gt;
+      &lt;label&gt;অ্যাপের রঙ&lt;/label&gt;
+      &lt;input id=&quot;setColor&quot; type=&quot;color&quot; style=&quot;height:46px&quot;&gt;
+      &lt;label&gt;অ্যাপের লোগো&lt;/label&gt;
+      &lt;input id=&quot;setLogo&quot; type=&quot;file&quot; accept=&quot;image/*&quot; onchange=&quot;readLogo(this)&quot;&gt;
+      &lt;button onclick=&quot;saveAppSettings()&quot;&gt;অ্যাপ সেটিংস সেভ করুন&lt;/button&gt;
+      &lt;button class=&quot;gray&quot; onclick=&quot;removeLogo()&quot;&gt;লোগো সরান&lt;/button&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;card&quot;&gt;
+      &lt;h3&gt;শিক্ষক ম্যানেজ করুন&lt;/h3&gt;
+      &lt;input id=&quot;tUser&quot; placeholder=&quot;শিক্ষকের ইউজারনেম&quot;&gt;
+      &lt;input id=&quot;tPass&quot; placeholder=&quot;শিক্ষকের পাসওয়ার্ড&quot;&gt;
+      &lt;button onclick=&quot;addTeacher()&quot;&gt;শিক্ষক যোগ করুন&lt;/button&gt;
+      &lt;div id=&quot;teacherList&quot;&gt;&lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;card&quot;&gt;
+      &lt;h3&gt;অ্যাডমিন পাসওয়ার্ড বদলান&lt;/h3&gt;
+      &lt;input id=&quot;newAdminPass&quot; placeholder=&quot;নতুন পাসওয়ার্ড&quot;&gt;
+      &lt;button onclick=&quot;changeAdminPass()&quot;&gt;পাসওয়ার্ড বদলান&lt;/button&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;card&quot;&gt;
+      &lt;h3&gt;সব স্টুডেন্ট ও ডেটা&lt;/h3&gt;
+      &lt;small id=&quot;statLine&quot;&gt;&lt;/small&gt;
+      &lt;button class=&quot;red&quot; onclick=&quot;clearAll()&quot;&gt;সব স্টুডেন্টের ডেটা মুছুন&lt;/button&gt;
+    &lt;/div&gt;
+
+    &lt;button class=&quot;gray&quot; onclick=&quot;backFromSettings()&quot;&gt;ফিরে যান&lt;/button&gt;
+  &lt;/div&gt;
+
+&lt;/div&gt;
+
+&lt;script&gt;
+// ===== ডেটা =====
+// ধাপ ১: এখন সব ডেটা এই ফোনের ব্রাউজারেই থাকে।
+// অনেক ফোনে একসাথে চালাতে হলে পরের ধাপে Firebase লাগবে।
+let students = JSON.parse(localStorage.getItem(&#39;sc_students&#39;) || &#39;[]&#39;);
+let teachers = JSON.parse(localStorage.getItem(&#39;sc_teachers&#39;) || &#39;[]&#39;);
+let cfg = JSON.parse(localStorage.getItem(&#39;sc_cfg&#39;) || &#39;{}&#39;);
+if (!cfg.name) cfg.name = &#39;Student Carry&#39;;
+if (!cfg.color) cfg.color = &#39;#2d6cdf&#39;;
+if (!cfg.adminPass) cfg.adminPass = &#39;sabbirfx.pig&#39;;
+
+let role = null;        // &#39;admin&#39; বা &#39;teacher&#39;
+let current = null;
+let editing = false;
+let photoData = &#39;&#39;;
+let logoData = null;
+
+function $(id) { return document.getElementById(id); }
+function saveAll() {
+  localStorage.setItem(&#39;sc_students&#39;, JSON.stringify(students));
+  localStorage.setItem(&#39;sc_teachers&#39;, JSON.stringify(teachers));
+  localStorage.setItem(&#39;sc_cfg&#39;, JSON.stringify(cfg));
+}
+function get() { return students.find(s =&gt; s.id === current); }
+function esc(t) { return String(t == null ? &#39;&#39; : t).replace(/[&amp;&lt;&gt;&quot;&#39;]/g, c =&gt; ({&#39;&amp;&#39;:&#39;&amp;amp;&#39;,&#39;&lt;&#39;:&#39;&amp;lt;&#39;,&#39;&gt;&#39;:&#39;&amp;gt;&#39;,&#39;&quot;&#39;:&#39;&amp;quot;&#39;,&quot;&#39;&quot;:&#39;&amp;#39;&#39;}[c])); }
+
+function show(view) {
+  [&#39;loginView&#39;,&#39;listView&#39;,&#39;formView&#39;,&#39;detailView&#39;,&#39;settingsView&#39;,&#39;adminView&#39;].forEach(v =&gt; $(v).classList.add(&#39;hidden&#39;));
+  $(view).classList.remove(&#39;hidden&#39;);
+}
+
+// ===== থিম ও নাম ও লোগো =====
+function applyTheme() {
+  document.documentElement.style.setProperty(&#39;--main&#39;, cfg.color);
+  $(&#39;appName&#39;).innerText = cfg.name;
+  document.title = cfg.name;
+  if (cfg.logo) { $(&#39;logoImg&#39;).src = cfg.logo; $(&#39;logoImg&#39;).classList.remove(&#39;hidden&#39;); }
+  else { $(&#39;logoImg&#39;).classList.add(&#39;hidden&#39;); }
+}
+
+// ===== লগইন =====
+function doLogin() {
+  const u = $(&#39;loginUser&#39;).value.trim(), p = $(&#39;loginPass&#39;).value;
+  if (u.toLowerCase() === &#39;admin&#39; &amp;&amp; p === cfg.adminPass) { role = &#39;admin&#39;; enterApp(); return; }
+  const t = teachers.find(x =&gt; x.user === u &amp;&amp; x.pass === p);
+  if (t) { role = &#39;teacher&#39;; enterApp(); return; }
+  alert(&#39;ইউজারনেম বা পাসওয়ার্ড ভুল&#39;);
+}
+function enterApp() {
+  $(&#39;loginUser&#39;).value = &#39;&#39;; $(&#39;loginPass&#39;).value = &#39;&#39;;
+  $(&#39;topBtn&#39;).classList.remove(&#39;hidden&#39;);
+  showList();
+}
+function logout() {
+  role = null;
+  $(&#39;topBtn&#39;).classList.add(&#39;hidden&#39;);
+  show(&#39;loginView&#39;);
+}
+
+// ===== সেটিংস পথ =====
+function goSettings() {
+  [&#39;stepRes&#39;,&#39;stepAtt&#39;,&#39;stepAdmin&#39;].forEach(i =&gt; $(i).classList.add(&#39;hidden&#39;));
+  show(&#39;settingsView&#39;);
+}
+function showStep(id) { $(id).classList.remove(&#39;hidden&#39;); }
+function backFromSettings() { showList(); }
+function adminLogin() {
+  if (role !== &#39;admin&#39;) {
+    const p = prompt(&#39;অ্যাডমিন পাসওয়ার্ড দিন&#39;);
+    if (p !== cfg.adminPass) { alert(&#39;ভুল পাসওয়ার্ড&#39;); return; }
+  }
+  openAdmin();
+}
+
+// ===== অ্যাডমিন প্যানেল =====
+function openAdmin() {
+  $(&#39;setName&#39;).value = cfg.name;
+  $(&#39;setColor&#39;).value = cfg.color;
+  logoData = null;
+  renderTeachers();
+  $(&#39;statLine&#39;).innerText = &#39;মোট স্টুডেন্ট: &#39; + students.length + &#39;, মোট শিক্ষক: &#39; + teachers.length;
+  show(&#39;adminView&#39;);
+}
+function readLogo(inp) {
+  const f = inp.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () =&gt; { logoData = r.result; };
+  r.readAsDataURL(f);
+}
+function saveAppSettings() {
+  cfg.name = $(&#39;setName&#39;).value.trim() || &#39;Student Carry&#39;;
+  cfg.color = $(&#39;setColor&#39;).value;
+  if (logoData) cfg.logo = logoData;
+  saveAll(); applyTheme(); alert(&#39;সেভ হয়েছে&#39;);
+}
+function removeLogo() { delete cfg.logo; saveAll(); applyTheme(); }
+function addTeacher() {
+  const user = $(&#39;tUser&#39;).value.trim(), pass = $(&#39;tPass&#39;).value.trim();
+  if (!user || !pass) { alert(&#39;ইউজারনেম ও পাসওয়ার্ড দিন&#39;); return; }
+  if (teachers.some(t =&gt; t.user === user)) { alert(&#39;এই ইউজারনেম আছে&#39;); return; }
+  teachers.push({ user, pass });
+  $(&#39;tUser&#39;).value = &#39;&#39;; $(&#39;tPass&#39;).value = &#39;&#39;;
+  saveAll(); renderTeachers(); openAdminStat();
+}
+function openAdminStat() { $(&#39;statLine&#39;).innerText = &#39;মোট স্টুডেন্ট: &#39; + students.length + &#39;, মোট শিক্ষক: &#39; + teachers.length; }
+function renderTeachers() {
+  $(&#39;teacherList&#39;).innerHTML = teachers.map((t, i) =&gt;
+    &#39;&lt;p&gt;&#39; + esc(t.user) + &#39; &lt;a href=&quot;#&quot; onclick=&quot;delTeacher(&#39; + i + &#39;);return false&quot;&gt;[মুছুন]&lt;/a&gt;&lt;/p&gt;&#39;).join(&#39;&#39;) || &#39;&lt;small&gt;কোনো শিক্ষক নেই&lt;/small&gt;&#39;;
+}
+function delTeacher(i) {
+  if (!confirm(&#39;এই শিক্ষককে মুছবেন?&#39;)) return;
+  teachers.splice(i, 1); saveAll(); renderTeachers(); openAdminStat();
+}
+function changeAdminPass() {
+  const p = $(&#39;newAdminPass&#39;).value.trim();
+  if (p.length &lt; 4) { alert(&#39;অন্তত ৪ অক্ষর দিন&#39;); return; }
+  cfg.adminPass = p; saveAll(); $(&#39;newAdminPass&#39;).value = &#39;&#39;; alert(&#39;পাসওয়ার্ড বদলেছে&#39;);
+}
+function clearAll() {
+  if (!confirm(&#39;সব স্টুডেন্টের ডেটা মুছে যাবে। নিশ্চিত?&#39;)) return;
+  students = []; saveAll(); openAdminStat();
+}
+
+// ===== স্টুডেন্ট তালিকা =====
+function showList() { current = null; show(&#39;listView&#39;); renderList(); }
+function avatar(s, cls) {
+  return s.photo ? &#39;&lt;img class=&quot;&#39; + cls + &#39;&quot; src=&quot;&#39; + s.photo + &#39;&quot;&gt;&#39; : &#39;&lt;div class=&quot;&#39; + cls + &#39; avatar&quot;&gt;&lt;/div&gt;&#39;;
+}
+function renderList() {
+  const q = $(&#39;search&#39;).value.toLowerCase();
+  const box = $(&#39;list&#39;); box.innerHTML = &#39;&#39;;
+  const found = students.filter(s =&gt; s.name.toLowerCase().includes(q) || (s.roll || &#39;&#39;).toLowerCase().includes(q));
+  if (!found.length) box.innerHTML = &#39;&lt;p&gt;কোনো স্টুডেন্ট নেই।&lt;/p&gt;&#39;;
+  found.forEach(s =&gt; {
+    const d = document.createElement(&#39;div&#39;);
+    d.className = &#39;bar&#39;;
+    d.innerHTML = avatar(s, &#39;pic&#39;) + &#39;&lt;div&gt;&lt;div class=&quot;t&quot;&gt;&#39; + esc(s.name) + &#39;&lt;/div&gt;&lt;small&gt;রোল: &#39; + esc(s.roll) + &#39; | ক্লাস: &#39; + esc(s.cls) + &#39;&lt;/small&gt;&lt;/div&gt;&#39;;
+    d.onclick = () =&gt; openStudent(s.id);
+    box.appendChild(d);
+  });
+}
+
+// ===== স্টুডেন্ট ফর্ম =====
+const FIELDS = [&#39;name&#39;,&#39;roll&#39;,&#39;cls&#39;,&#39;father&#39;,&#39;mother&#39;,&#39;phone&#39;,&#39;whatsapp&#39;,&#39;address&#39;];
+function readPhoto(inp) {
+  const f = inp.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () =&gt; {
+    // ছবি ছোট করে নিই, যাতে জায়গা কম লাগে
+    const img = new Image();
+    img.onload = () =&gt; {
+      const c = document.createElement(&#39;canvas&#39;), m = 300;
+      const k = Math.min(1, m / Math.max(img.width, img.height));
+      c.width = img.width * k; c.height = img.height * k;
+      c.getContext(&#39;2d&#39;).drawImage(img, 0, 0, c.width, c.height);
+      photoData = c.toDataURL(&#39;image/jpeg&#39;, 0.8);
+      $(&#39;photoPrev&#39;).src = photoData; $(&#39;photoPrev&#39;).classList.remove(&#39;hidden&#39;);
+    };
+    img.src = r.result;
+  };
+  r.readAsDataURL(f);
+}
+function showForm() {
+  editing = false; photoData = &#39;&#39;;
+  $(&#39;formTitle&#39;).innerText = &#39;নতুন স্টুডেন্ট&#39;;
+  FIELDS.forEach(f =&gt; $(f).value = &#39;&#39;);
+  $(&#39;photo&#39;).value = &#39;&#39;; $(&#39;photoPrev&#39;).classList.add(&#39;hidden&#39;);
+  show(&#39;formView&#39;);
+}
+function editStudent() {
+  const s = get(); editing = true; photoData = s.photo || &#39;&#39;;
+  $(&#39;formTitle&#39;).innerText = &#39;তথ্য এডিট&#39;;
+  FIELDS.forEach(f =&gt; $(f).value = s[f] || &#39;&#39;);
+  $(&#39;photo&#39;).value = &#39;&#39;;
+  if (photoData) { $(&#39;photoPrev&#39;).src = photoData; $(&#39;photoPrev&#39;).classList.remove(&#39;hidden&#39;); } else $(&#39;photoPrev&#39;).classList.add(&#39;hidden&#39;);
+  show(&#39;formView&#39;);
+}
+function saveStudent() {
+  const data = {};
+  FIELDS.forEach(f =&gt; data[f] = $(f).value.trim());
+  if (!data.name) { alert(&#39;নাম দিন&#39;); return; }
+  data.photo = photoData;
+  if (editing) { Object.assign(get(), data); saveAll(); openStudent(current); }
+  else { students.push({ id: Date.now(), ...data, results: [], attendance: [], behavior: [] }); saveAll(); showList(); }
+}
+function deleteStudent() {
+  if (!confirm(&#39;সত্যিই মুছবেন?&#39;)) return;
+  students = students.filter(s =&gt; s.id !== current);
+  saveAll(); showList();
+}
+
+// ===== স্টুডেন্ট প্রোফাইল =====
+function openStudent(id) {
+  current = id;
+  const s = get();
+  let wa = &#39;&#39;;
+  const num = (s.whatsapp || &#39;&#39;).replace(/[^0-9]/g, &#39;&#39;);
+  if (num) wa = &#39;&lt;a href=&quot;https://wa.me/&#39; + num + &#39;&quot; target=&quot;_blank&quot;&gt;&lt;button class=&quot;green&quot;&gt;হোয়াটসঅ্যাপে মেসেজ করুন&lt;/button&gt;&lt;/a&gt;&#39;;
+  $(&#39;info&#39;).innerHTML = avatar(s, &#39;big&#39;) + &#39;&lt;h3&gt;&#39; + esc(s.name) + &#39;&lt;/h3&gt;&#39; +
+    &#39;&lt;small&gt;রোল: &#39; + esc(s.roll) + &#39; | ক্লাস: &#39; + esc(s.cls) +
+    &#39;&lt;br&gt;বাবা: &#39; + esc(s.father) + &#39;&lt;br&gt;মা: &#39; + esc(s.mother) +
+    &#39;&lt;br&gt;মোবাইল: &#39; + esc(s.phone) + &#39;&lt;br&gt;হোয়াটসঅ্যাপ: &#39; + esc(s.whatsapp) +
+    &#39;&lt;br&gt;ঠিকানা: &#39; + esc(s.address) + &#39;&lt;/small&gt;&#39; + wa;
+  renderDetails();
+  show(&#39;detailView&#39;);
+}
+function renderDetails() {
+  const s = get();
+  $(&#39;results&#39;).innerHTML = s.results.map((r, i) =&gt;
+    &#39;&lt;p&gt;&#39; + esc(r.exam) + &#39;: &#39; + r.marks + &#39;/&#39; + r.total + &#39; (&#39; + Math.round(r.marks / r.total * 100) + &#39;%) &#39; +
+    &#39;&lt;a href=&quot;#&quot; onclick=&quot;delItem(\&#39;results\&#39;,&#39; + i + &#39;);return false&quot;&gt;[মুছুন]&lt;/a&gt;&lt;/p&gt;&#39;).join(&#39;&#39;);
+  const present = s.attendance.filter(a =&gt; a.status === &#39;উপস্থিত&#39;).length;
+  $(&#39;attSummary&#39;).innerText = s.attendance.length ? &#39;উপস্থিতি: &#39; + present + &#39;/&#39; + s.attendance.length + &#39; দিন (&#39; + Math.round(present / s.attendance.length * 100) + &#39;%)&#39; : &#39;&#39;;
+  $(&#39;attList&#39;).innerHTML = s.attendance.map((a, i) =&gt;
+    &#39;&lt;p&gt;&#39; + a.date + &#39;: &#39; + a.status + &#39; &lt;a href=&quot;#&quot; onclick=&quot;delItem(\&#39;attendance\&#39;,&#39; + i + &#39;);return false&quot;&gt;[মুছুন]&lt;/a&gt;&lt;/p&gt;&#39;).reverse().join(&#39;&#39;);
+  const avg = s.behavior.length ? (s.behavior.reduce((t, b) =&gt; t + Number(b.rating), 0) / s.behavior.length).toFixed(1) : null;
+  $(&#39;behSummary&#39;).innerText = avg ? &#39;গড় রেটিং: &#39; + avg + &#39;/5&#39; : &#39;&#39;;
+  $(&#39;behList&#39;).innerHTML = s.behavior.map((b, i) =&gt;
+    &#39;&lt;p&gt;⭐ &#39; + b.rating + &#39; - &#39; + esc(b.note) + &#39; &lt;small&gt;(&#39; + b.date + &#39;)&lt;/small&gt; &#39; +
+    &#39;&lt;a href=&quot;#&quot; onclick=&quot;delItem(\&#39;behavior\&#39;,&#39; + i + &#39;);return false&quot;&gt;[মুছুন]&lt;/a&gt;&lt;/p&gt;&#39;).join(&#39;&#39;);
+}
+function delItem(type, i) { get()[type].splice(i, 1); saveAll(); renderDetails(); }
+function addResult() {
+  const exam = $(&#39;exam&#39;).value.trim(), marks = Number($(&#39;marks&#39;).value), total = Number($(&#39;total&#39;).value);
+  if (!exam || !total) { alert(&#39;পরীক্ষার নাম ও পূর্ণ নম্বর দিন&#39;); return; }
+  get().results.push({ exam, marks, total });
+  $(&#39;exam&#39;).value = &#39;&#39;; $(&#39;marks&#39;).value = &#39;&#39;; $(&#39;total&#39;).value = &#39;&#39;;
+  saveAll(); renderDetails();
+}
+function addAttendance() {
+  const date = $(&#39;attDate&#39;).value;
+  if (!date) { alert(&#39;তারিখ দিন&#39;); return; }
+  get().attendance.push({ date, status: $(&#39;attStatus&#39;).value });
+  saveAll(); renderDetails();
+}
+function addBehavior() {
+  get().behavior.push({ rating: $(&#39;rating&#39;).value, note: $(&#39;note&#39;).value.trim(), date: new Date().toISOString().slice(0, 10) });
+  $(&#39;note&#39;).value = &#39;&#39;;
+  saveAll(); renderDetails();
+}
+
+// ===== শুরু =====
+applyTheme();
+$(&#39;topBtn&#39;).classList.add(&#39;hidden&#39;);
+show(&#39;loginView&#39;);
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<h2 id="কীভাবে-চালাবে">কীভাবে চালাবে</h2>
+<ol><li><p>ওপরের কোডটা পুরোটা কপি করো।</p></li><li><p>ফোনে যেকোনো নোটপ্যাড বা টেক্সট এডিটর অ্যাপ খুলে পেস্ট করো।</p></li><li><p>ফাইলের নাম দিয়ে সেভ করো <code>index.html</code>।</p></li><li><p>ফাইলটা ক্রোম ব্রাউজারে ওপেন করো। অ্যাপ চালু হয়ে যাবে।</p></li></ol>
+<h2 id="অযাপে-যা-আছে">অ্যাপে যা আছে</h2>
+<ul><li><p>নতুন স্টুডেন্ট যোগ, এডিট ও মোছা</p></li><li><p>নাম বা রোল দিয়ে খোঁজা</p></li><li><p>পরীক্ষার ফলাফল ও শতাংশ</p></li><li><p>উপস্থিতি ও উপস্থিতির হার</p></li><li><p>আচরণের রেটিং, মন্তব্য ও গড় রেটিং</p></li></ul>
+</body>
+</html>
