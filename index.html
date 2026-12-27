@@ -268,11 +268,10 @@ function start(){
   let inside=false;
   auth.onAuthStateChanged(async u=>{
     if(signing)return;
-    if(!u){leave();uid=null;index=[];students=[];groups=[];curG=null;inside=false;login();return}
+    if(!u){off();leave();uid=null;index=[];students=[];groups=[];curG=null;inside=false;login();return}
     say('তথ্য আনা হচ্ছে…',true);
     try{
-      if(!await loadData(u.uid))return;
-      inside=true;role='user';document.body.classList.remove('auth');restoreView(u.uid);route();
+      inside=true;await gate(u);
     }catch(e){await auth.signOut();say('তথ্য আনা যায়নি। ইন্টারনেট ও Database Rules দেখুন।')}
   });
 }
@@ -419,9 +418,8 @@ function reports(m=month()){
 }
 
 function route(){
-  if(location.hash!=='#admin'||!uid)return;
-  leave();home();openAdmin();
-  history.replaceState(null,'',location.pathname);
+  if(location.hash!=='#admin'||!auth||!auth.currentUser)return;
+  if(isAdmin())adminPanel().catch(fail2);else alert('অ্যাডমিন Google অ্যাকাউন্ট দিয়ে লগইন করুন');
 }
 addEventListener('hashchange',route);
 // রিফ্রেশ দিলে যে পেজে ছিলেন সেখানেই ফেরা
@@ -445,6 +443,89 @@ function restoreView(id){
     db.ref('shared/'+v.sg.id+'/students').once('value').then(go).catch(()=>{});
   }else{curG=v.curG;go()}
 }
+// ===== টিচার / স্টুডেন্ট / অ্যাডমিন =====
+const ADMIN='sb2864699@gmail.com';
+let me=null,refs=[];
+const isAdmin=()=>{const u=auth&&auth.currentUser;return !!u&&u.email===ADMIN&&u.emailVerified};
+const val=async p=>(await db.ref(p).get()).val();
+const watch=(q,f)=>{refs.push(q);q.on('value',v=>f(v.val()),()=>{})};
+const off=()=>{refs.forEach(r=>r.off());refs=[]};
+const fail2=()=>alert('হয়নি। অনুমতি বা ইন্টারনেট দেখুন।');
+const mark2=()=>{try{if(!sessionStorage.getItem('sc_view'))sessionStorage.setItem('sc_view','{}')}catch(e){}};
+function screen(html){role=null;document.body.classList.remove('auth');frame('',html)}
+const out='<button class="red" onclick="logout()">লগআউট</button>';
+function blockedView(){off();leave();uid=null;screen('<div class="card">⛔ আপনার অ্যাকাউন্ট ব্লক করা হয়েছে। অ্যাডমিনের সাথে যোগাযোগ করুন।</div>'+out)}
+async function gate(u){
+  off();me=u;mark2();
+  if(!isAdmin()){
+    if(await val('blocked/'+u.uid))return blockedView();
+    watch(db.ref('blocked/'+u.uid),b=>{if(b)blockedView()});
+    if(!await val('teachers/'+u.uid)){
+      const p=await val('profiles/'+u.uid);
+      return p&&p.role==='student'?studentHome(p):choose();
+    }
+  }
+  if(isAdmin()&&location.hash==='#admin')return adminPanel();
+  if(!await loadData(u.uid))return;
+  role='user';document.body.classList.remove('auth');restoreView(u.uid);
+}
+function choose(){
+  screen(`<div class="card"><h3>আপনি কে?</h3><input id="nm" placeholder="আপনার নাম" value="${esc(me.displayName||'')}">
+  <select id="ro" onchange="$('tc').hidden=this.value!=='teacher'"><option value="student">স্টুডেন্ট</option><option value="teacher">টিচার</option></select>
+  <input id="tc" placeholder="টিচার কোড" hidden><button onclick="saveRole()">এগিয়ে যান</button></div>${out}`);
+}
+async function saveRole(){
+  const name=$('nm').value.trim(),r=$('ro').value;
+  if(!name)return alert('নাম দিন');
+  if(r==='teacher'){try{await db.ref('teachers/'+me.uid).set($('tc').value.trim())}catch(e){return alert('টিচার কোড ভুল')}}
+  try{await db.ref('profiles/'+me.uid).set({name,role:r,login:me.email||''})}catch(e){if(r==='student')return fail2()}
+  gate(me).catch(fail2);
+}
+// ক্লাস গ্রুপ: ব্যানার, নোটিশ, মেসেজ
+let chatName='';
+function room(cid,title,name,top){
+  chatName=name;
+  screen(`${top}<h3>👥 ${esc(title)}</h3><div id="board"></div><div class="card"><div id="chat" style="max-height:50vh;overflow:auto"></div>
+  <div class="row"><input id="tx" maxlength="500" placeholder="মেসেজ লিখুন"><button style="flex:0 0 80px" onclick="send('${cid}')">পাঠান</button></div></div>`);
+  watch(db.ref('board/'+cid),b=>{if(!$('board'))return;$('board').innerHTML=(b&&b.banner?`<div class="card" style="background:var(--main);color:#fff;text-align:center;font-size:20px">🎉 ${esc(b.banner)}</div>`:'')+(b&&b.notice?`<div class="card">📢 ${esc(b.notice)}</div>`:'')});
+  watch(db.ref('chat/'+cid).limitToLast(100),v=>{const c=$('chat');if(!c)return;
+    c.innerHTML=Object.entries(v||{}).map(([k,m])=>`<div class="line"><span><small>${esc(m.name)}</small><br>${esc(m.text)}</span><button class="alt" onclick="${isAdmin()?'delMsg':'flag'}('${cid}','${k}')">${isAdmin()?'🗑️':'🚩'}</button></div>`).join('')||'<small>এখনো কোনো মেসেজ নেই</small>';
+    c.scrollTop=c.scrollHeight});
+}
+function send(cid){const text=$('tx').value.trim();if(!text)return;$('tx').value='';db.ref('chat/'+cid).push({uid:me.uid,name:chatName,text,at:Date.now()}).catch(fail2)}
+function flag(cid,k){if(confirm('এই মেসেজটা অ্যাডমিনকে রিপোর্ট করবেন?'))db.ref('reports/'+k).set({cid,by:me.uid}).then(()=>alert('রিপোর্ট পাঠানো হয়েছে'),fail2)}
+function delMsg(cid,k){if(confirm('মেসেজ মুছবেন?')){db.ref('chat/'+cid+'/'+k).remove().catch(fail2);db.ref('reports/'+k).remove().catch(()=>{})}}
+function studentHome(p){
+  watch(db.ref('studentClass/'+me.uid),async cid=>{
+    refs.slice(refs.findIndex(r=>String(r).includes('/studentClass/'))+1).forEach(r=>r.off());
+    const c=cid&&await val('classes/'+cid);
+    if(!c)return screen(`<div class="card">স্বাগতম ${esc(p.name)}। অ্যাডমিন আপনাকে ক্লাস গ্রুপে যোগ করলে এখানে দেখা যাবে।</div>${out}`);
+    room(cid,c.name,p.name,out);
+  });
+}
+// অ্যাডমিন প্যানেল
+async function adminPanel(){
+  off();leave();
+  const [cl,pr,sc,bl,rp]=await Promise.all(['classes','profiles','studentClass','blocked','reports'].map(val)).then(a=>a.map(x=>x||{}));
+  const reps=await Promise.all(Object.entries(rp).map(async([k,r])=>{const m=await val('chat/'+r.cid+'/'+k);return m?`<div class="line"><span>${esc(m.name)}: ${esc(m.text)}</span><button class="red" onclick="delMsg('${r.cid}','${k}');adminPanel()">মুছুন</button></div>`:''}));
+  screen(`<div class="card"><h3>অ্যাডমিন প্যানেল</h3><button onclick="setCode()">🔑 টিচার কোড ঠিক করুন</button><button class="alt" onclick="role='admin';openAdmin()">🎨 অ্যাপের নাম ও রঙ</button><button class="alt" onclick="location.href=location.pathname">← অ্যাপে ফিরুন</button></div>
+  <div class="card"><h3>ক্লাস গ্রুপ</h3>${Object.entries(cl).map(([k,c])=>`<div class="bar" onclick="openClass('${k}')">👥 <b>${esc(c.name)}</b></div>`).join('')}<button class="green" onclick="addClass()">+ নতুন ক্লাস</button></div>
+  <div class="card"><h3>রিপোর্ট করা মেসেজ</h3>${reps.join('')||'<small>নেই</small>'}</div>
+  <div class="card"><h3>অ্যাকাউন্ট</h3>${Object.entries(pr).map(([k,p])=>`<div style="border-bottom:1px solid var(--line);padding:8px 0"><b>${esc(p.name)}</b> <small>${p.role==='teacher'?'টিচার':'স্টুডেন্ট'} ${bl[k]?'⛔ ব্লক':''}<br>${esc(p.login)}</small>
+  ${p.role==='student'?`<select onchange="setClass('${k}',this.value)"><option value="">ক্লাস নেই</option>${Object.entries(cl).map(([c,x])=>`<option value="${c}" ${sc[k]===c?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`:''}
+  <div class="row"><button onclick="block('${k}',${!bl[k]})">${bl[k]?'আবার চালু':'ব্লক'}</button><button class="red" onclick="wipe('${k}')">ডিলিট</button></div></div>`).join('')||'<small>কেউ নেই</small>'}</div>`);
+}
+const done=p=>p.then(adminPanel,fail2);
+function setCode(){const c=(prompt('নতুন টিচার কোড (অন্তত ৬ অক্ষর)')||'').trim();if(c.length>=6)db.ref('config/teacherCode').set(c).then(()=>alert('সেভ হয়েছে'),fail2)}
+function addClass(){const name=(prompt('ক্লাসের নাম')||'').trim();if(name)done(db.ref('classes').push({name}))}
+async function openClass(cid){
+  off();const c=await val('classes/'+cid);
+  room(cid,c.name,'অ্যাডমিন',`<button class="alt" onclick="adminPanel()">← প্যানেল</button><div class="row"><button onclick="setBoard('${cid}','banner')">🎉 ব্যানার</button><button onclick="setBoard('${cid}','notice')">📢 নোটিশ</button></div>`);
+}
+function setBoard(cid,k){const t=prompt('লিখুন (খালি রাখলে মুছে যাবে)');if(t!==null)db.ref('board/'+cid+'/'+k).set(t.trim()||null).catch(fail2)}
+function setClass(id,c){done(db.ref('studentClass/'+id).set(c||null))}
+function block(id,on){done(db.ref('blocked/'+id).set(on||null))}
+function wipe(id){if(confirm('তথ্য মুছে স্থায়ীভাবে ব্লক করবেন?'))done(db.ref().update({['blocked/'+id]:true,['studentClass/'+id]:null,['teachers/'+id]:null,['users/'+id]:null}))}
 start();
 </script>
 </body>
