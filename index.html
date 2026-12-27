@@ -252,9 +252,13 @@ function frame(tab,html){
 const firebaseConfig={apiKey:"AIzaSyCoIxlckAZb54nPf_8omQNlzrjHrsm3JSI",authDomain:"student-carry-7204d.firebaseapp.com",databaseURL:"https://student-carry-7204d-default-rtdb.firebaseio.com",projectId:"student-carry-7204d",storageBucket:"student-carry-7204d.firebasestorage.app",messagingSenderId:"138084949473",appId:"1:138084949473:web:a3af9c8e45076f121b46a0",measurementId:"G-F20N9CLXSB"};
 let auth=null,signing=false;
 
+function loginIcon(){
+  let d='';try{d=localStorage.getItem('sc_icon')||''}catch(e){}
+  return d.startsWith('data:image/')?`<img src="${esc(d)}" alt="লোগো" style="width:100px;height:100px;border-radius:24px;object-fit:cover">`:'🎓';
+}
 function authView(body){
   role=null;frame('','');document.body.classList.add('auth');
-  $('app').innerHTML=`<div class="brand"><span>🎓</span><h1>${esc(cfg.name)}</h1><p>চালিয়ে যেতে লগইন করুন</p></div><div class="card sheet">${body}<p class="msg" id="msg" role="alert"></p></div>`;
+  $('app').innerHTML=`<div class="brand"><span id="bic">${loginIcon()}</span><h1>${esc(cfg.name)}</h1><p>চালিয়ে যেতে লগইন করুন</p></div><div class="card sheet">${body}<p class="msg" id="msg" role="alert"></p></div>`;
 }
 function say(t,ok){const m=$('msg');if(m){m.textContent=t;m.className='msg'+(ok?' ok':'')}}
 function login(){
@@ -320,6 +324,7 @@ function start(){
   auth=firebase.auth();
   auth.setPersistence(firebase.auth.Auth.Persistence.SESSION).catch(()=>{});
   db=firebase.database();
+  db.ref('public/loginIcon').on('value',v=>{const d=v.val()||'';try{localStorage.setItem('sc_icon',d)}catch(e){}if($('bic'))$('bic').innerHTML=loginIcon()},()=>{});
   let inside=false;
   auth.onAuthStateChanged(async u=>{
     if(signing)return;
@@ -639,17 +644,39 @@ async function adminPanel(){
   const ad=auth.currentUser.email===ADMIN?await val('admins').then(v=>Object.keys(v||{})):null;
   const [cl,pr,sc,bl,rp]=await Promise.all(['classes','profiles','studentClass','blocked','reports'].map(val)).then(a=>a.map(x=>x||{}));
   const reps=await Promise.all(Object.entries(rp).map(async([k,r])=>{const m=await val('chat/'+r.cid+'/'+k);return m?`<div class="line"><span>${esc(m.name)}: ${esc(m.text)}</span><button class="red" onclick="delMsg('${r.cid}','${k}');adminPanel()">মুছুন</button></div>`:''}));
-  screen(`<div class="card"><h3>অ্যাডমিন প্যানেল</h3><button onclick="setCode()">🔑 টিচার কোড ঠিক করুন</button><button class="alt" onclick="role='admin';openAdmin()">🎨 অ্যাপের নাম ও রঙ</button><button class="alt" onclick="location.href=location.pathname">← অ্যাপে ফিরুন</button></div>
+  view=adminPanel;
+  const req=Object.entries(pr).filter(([k,p])=>p.role==='student'&&!p.deleted&&!sc[k]&&!bl[k]);
+  screen(`<div class="card"><h3>🔔 নতুন রিকোয়েস্ট (${req.length})</h3>${req.map(([k,p])=>`<div style="padding:6px 0"><b onclick="userPage('${k}')">${esc(p.name)}</b> <small>${esc(p.login)}</small>${classSelect(k,cl,'')}<button class="red" onclick="block('${k}',true)">বাতিল (ব্লক)</button></div>`).join('')||'<small>নেই</small>'}</div>
+  <div class="card"><h3>অ্যাডমিন প্যানেল</h3><button class="green" onclick="usersPage()">👥 ইউজার্স</button><small>লগইন পেজের ছবি বদলান</small><input type="file" accept="image/*" onchange="pick(this,setIcon)"><button class="alt" onclick="setIcon(null)">🎓 আগের ছবি ফিরিয়ে দিন</button><button onclick="setCode()">🔑 টিচার কোড ঠিক করুন</button><button class="alt" onclick="role='admin';openAdmin()">🎨 অ্যাপের নাম ও রঙ</button><button class="alt" onclick="location.href=location.pathname">← অ্যাপে ফিরুন</button></div>
   ${ad?`<div class="card"><h3>অ্যাডমিন</h3>${ad.map(k=>`<div class="line"><span>${esc(k.replace(/,/g,'.'))}</span><button class="red" onclick="delAdmin(${esc(JSON.stringify(k))})">বাদ</button></div>`).join('')}<button class="green" onclick="addAdmin()">+ অ্যাডমিন যোগ করুন</button></div>`:''}
   <div class="card"><h3>ক্লাস গ্রুপ</h3>${Object.entries(cl).map(([k,c])=>`<div class="bar" onclick="openClass('${k}')">👥 <b>${esc(c.name)}</b></div>`).join('')}<button class="green" onclick="addClass()">+ নতুন ক্লাস</button></div>
   <div class="card"><h3>রিপোর্ট করা মেসেজ</h3>${reps.join('')||'<small>নেই</small>'}</div>
-  <div class="card"><h3>অ্যাকাউন্ট</h3>${Object.entries(pr).map(([k,p])=>`<div style="border-bottom:1px solid var(--line);padding:8px 0"><b onclick="showInfo('${k}')">${esc(p.name)} ℹ️</b> <small>${p.role==='teacher'?'টিচার':'স্টুডেন্ট'} ${bl[k]?'⛔ ব্লক':''}<br>${esc(p.login)}</small>
-  ${p.role==='student'?`<select onchange="setClass('${k}',this.value)"><option value="">ক্লাস নেই</option>${Object.entries(cl).map(([c,x])=>`<option value="${c}" ${sc[k]===c?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`:''}
-  <div class="row"><button onclick="block('${k}',${!bl[k]})">${bl[k]?'আবার চালু':'ব্লক'}</button><button class="red" onclick="wipe('${k}')">ডিলিট</button></div></div>`).join('')||'<small>কেউ নেই</small>'}</div>`);
+  `);
 }
 function addAdmin(){const e=(prompt('নতুন অ্যাডমিনের Gmail')||'').trim().toLowerCase();if(!e)return;if(!/^[^\s@\/#$\[\]]+@gmail\.com$/.test(e))return alert('সঠিক Gmail দিন');done(db.ref('admins/'+mailKey(e)).set(true))}
 function delAdmin(k){if(confirm('অ্যাডমিন থেকে বাদ দেবেন?'))done(db.ref('admins/'+k).remove())}
-const done=p=>p.then(adminPanel,fail2);
+let view=adminPanel;
+const done=p=>p.then(()=>view(),fail2);
+function setIcon(d){db.ref('public/loginIcon').set(d).then(()=>alert('সেভ হয়েছে'),fail2)}
+const classSelect=(id,cl,now)=>`<select onchange="setClass('${id}',this.value)"><option value="">ক্লাস বেছে নিন</option>${Object.entries(cl).map(([c,x])=>`<option value="${c}" ${now===c?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`;
+async function usersPage(tab='student'){
+  off();view=()=>usersPage(tab);
+  const [pr,bl]=await Promise.all(['profiles','blocked'].map(val)).then(a=>a.map(x=>x||{}));
+  const of=r=>Object.entries(pr).filter(([k,p])=>p.role===r);
+  screen(`<button class="alt" onclick="adminPanel()">← প্যানেল</button><div class="row"><button class="${tab==='student'?'':'alt'}" onclick="usersPage('student')">স্টুডেন্টস (${of('student').length})</button><button class="${tab==='teacher'?'':'alt'}" onclick="usersPage('teacher')">টিচার্স (${of('teacher').length})</button></div>
+  ${of(tab).map(([k,p])=>`<div class="bar" onclick="userPage('${k}')">👤 <div><b>${esc(p.name)}</b><br><small>${esc(p.login)}</small></div>${bl[k]?'<small>⛔</small>':''}</div>`).join('')||'<p><small>কেউ নেই</small></p>'}`);
+}
+async function userPage(id){
+  off();view=()=>userPage(id);
+  const [p,c,x,cid,b,cl,data]=await Promise.all([...['profiles/','cards/','private/','studentClass/','blocked/'].map(k=>val(k+id)),val('classes'),val('users/'+id)]);
+  if(!p)return usersPage();
+  const info=x||{},d=data||{},st=Object.values(d.students||{});
+  screen(`<button class="alt" onclick="usersPage('${p.role==='teacher'?'teacher':'student'}')">← ইউজার্স</button>
+  <div class="card" style="text-align:center">${av({name:p.name,photo:c&&c.photo},'big')}<h3>${esc((c&&c.name)||p.name)}</h3><small>${p.role==='teacher'?'টিচার':'স্টুডেন্ট'} · ${esc(p.login)} ${b?'⛔ ব্লক':''}</small></div>
+  ${p.role==='teacher'?`<div class="card"><h3>টিচারের স্টুডেন্ট (${st.length})</h3>${st.map(s=>`<div class="line"><span>${esc(s.name)}<br><small>রোল ${esc(s.roll)} · ক্লাস ${esc(s.cls)}</small></span><small>${esc(s.phone)}</small></div>`).join('')||'<small>নেই</small>'}</div>`
+  :`<div class="card">${PF.map(f=>`<div class="line"><small>${f[1]}</small><b>${esc(info[f[0]])||'–'}</b></div>`).join('')}${classSelect(id,cl||{},cid)}</div>`}
+  <div class="row"><button onclick="block('${id}',${!b})">${b?'আবার চালু':'ব্লক'}</button><button class="red" onclick="wipe('${id}')">ডিলিট</button></div>`);
+}
 function setCode(){const c=(prompt('নতুন টিচার কোড (অন্তত ৬ অক্ষর)')||'').trim();if(c.length>=6)db.ref('config/teacherCode').set(c).then(()=>alert('সেভ হয়েছে'),fail2)}
 function addClass(){const name=(prompt('ক্লাসের নাম')||'').trim();if(name)done(db.ref('classes').push({name}))}
 async function openClass(cid){
