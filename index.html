@@ -96,6 +96,20 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{border:1px solid 
 .compose{display:flex;gap:8px;border-top:1px solid var(--line);padding-top:8px}.compose input{border-radius:30px}
 .compose button{width:50px;height:50px;border-radius:50%;flex:none;padding:0}
 header .gear{width:44px;height:44px;margin:0 0 0 auto;padding:0;border-radius:50%;background:#fff3}
+nav:empty{display:none}
+body.room header{padding:12px 16px;border-radius:0}body.room header b{font-size:20px}
+body.room main{margin-top:0;padding:10px 10px 0;display:flex;flex-direction:column;height:calc(100dvh - 70px)}
+body.room.large main{height:calc(87dvh - 70px)}
+body.room main h3{margin:0 0 8px}
+body.room #board{max-height:22dvh;overflow:auto;flex:none}
+body.room .chatbox{flex:1;min-height:240px;display:flex;flex-direction:column;padding:8px;margin:0 0 8px}
+body.room .chat{flex:1;height:auto;min-height:0;gap:6px;background:none}
+body.room .msgrow .bub{background:color-mix(in srgb,var(--main),var(--card) 88%);width:fit-content}
+body.room .msgrow.me .bub{background:var(--main);margin-left:auto}
+.msgrow.new{animation:pop .3s ease-out}
+@keyframes pop{from{opacity:0;transform:translateY(16px) scale(.9)}}
+.compose button.fly{animation:fly .4s}@keyframes fly{50%{transform:translateX(7px) rotate(-18deg) scale(1.12)}}
+@media (prefers-reduced-motion:reduce){.msgrow.new,.compose button.fly{animation:none}}
 @media print{.send,header,nav,button,input,select,textarea{display:none}}
 </style>
 </head>
@@ -207,6 +221,7 @@ const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6000
 const av=(s,c='')=>s.photo?`<img class="av ${c}" src="${esc(s.photo)}">`:`<div class="av ${c}">${esc(s.name[0])}</div>`;
 
 function frame(tab,html){
+  document.body.classList.remove('room');
   document.body.classList.toggle('dark',!!cfg.dark);
   document.body.classList.toggle('large',!!cfg.large);
   document.documentElement.style.setProperty('--main',cfg.color);
@@ -506,16 +521,20 @@ async function saveRole(){
 let chatName='';
 function room(cid,title,name,top){
   chatName=name;
-  screen(`${top}<h3>👥 ${esc(title)}</h3><div id="board"></div><div class="card"><div id="chat" class="chat"></div>
+  screen(`${top}<h3>👥 ${esc(title)}</h3><div id="board"></div><div class="card chatbox"><div id="chat" class="chat"></div>
   <div class="compose"><input id="tx" maxlength="500" placeholder="মেসেজ লিখুন…" onkeydown="if(event.key==='Enter')send('${cid}')"><button aria-label="পাঠান" onclick="send('${cid}')">➤</button></div></div>`);
+  document.body.classList.add('room');
   if(!isAdmin())gear();
+  let seen=null;
   watch(db.ref('board/'+cid),b=>{if(!$('board'))return;$('board').innerHTML=(b&&b.banner?`<div class="card" style="background:var(--main);color:#fff;text-align:center;font-size:20px">🎉 ${esc(b.banner)}</div>`:'')+(b&&b.notice?`<div class="card">📢 ${esc(b.notice)}</div>`:'')});
   let msgs={};
   const draw=()=>{const c=$('chat');if(!c)return;
     c.innerHTML=Object.entries(msgs).map(([k,m])=>{const mine=m.uid===me.uid,d=cards[m.uid]||{};
-      return `<div class="msgrow ${mine?'me':''}">${av({name:m.name||'?',photo:d.photo})}<div><div class="meta">${esc(m.name)}</div><div class="bub">${esc(m.text)}</div><div class="meta">${new Date(m.at).toLocaleTimeString('bn-BD',{hour:'numeric',minute:'2-digit'})}${isAdmin()?`<button onclick="delMsg('${cid}','${k}')">🗑️</button>`:mine?'':`<button onclick="flag('${cid}','${k}')">🚩</button>`}</div></div></div>`}).join('')||'<small>প্রথম মেসেজটা আপনিই দিন 👋</small>';
-    c.scrollTop=c.scrollHeight};
-  watch(db.ref('chat/'+cid).limitToLast(100),v=>{msgs=v||{};draw();
+      return `<div class="msgrow ${mine?'me':''} ${seen&&!seen.has(k)?'new':''}">${av({name:m.name||'?',photo:d.photo})}<div><div class="meta">${esc(m.name)}</div><div class="bub">${esc(m.text)}</div><div class="meta">${new Date(m.at).toLocaleTimeString('bn-BD',{hour:'numeric',minute:'2-digit'})}${isAdmin()?`<button onclick="delMsg('${cid}','${k}')">🗑️</button>`:mine?'':`<button onclick="flag('${cid}','${k}')">🚩</button>`}</div></div></div>`}).join('')||'<small>প্রথম মেসেজটা আপনিই দিন 👋</small>';
+    c.scrollTop=c.scrollHeight;if(seen)seen=new Set(Object.keys(msgs))};
+  watch(db.ref('chat/'+cid).limitToLast(100),v=>{msgs=v||{};
+    if(seen&&Object.entries(msgs).some(([k,m])=>!seen.has(k)&&m.uid!==me.uid))beep(520,780);
+    draw();if(!seen)seen=new Set(Object.keys(msgs));
     [...new Set(Object.values(msgs).map(m=>m.uid))].forEach(async id=>{if(cards[id])return;cards[id]={};cards[id]=await val('cards/'+id).catch(()=>null)||{};draw()})});
 }
 const cards={};
@@ -539,7 +558,18 @@ async function saveMine(){
   try{await db.ref('private/'+me.uid).set(info);await db.ref('cards/'+me.uid).set({name,photo:myPhoto});delete cards[me.uid];alert('সেভ হয়েছে');gate(me).catch(fail2)}catch(e){fail2()}
 }
 async function showInfo(id){const x=await val('private/'+id)||{};alert(PF.map(f=>f[1]+': '+(x[f[0]]||'–')).join('\n'))}
-function send(cid){const text=$('tx').value.trim();if(!text)return;$('tx').value='';db.ref('chat/'+cid).push({uid:me.uid,name:chatName,text,at:Date.now()}).catch(fail2)}
+let actx=null;
+function beep(a,b){
+  try{
+    actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume();
+    const o=actx.createOscillator(),g=actx.createGain(),t=actx.currentTime;
+    o.frequency.setValueAtTime(a,t);o.frequency.exponentialRampToValueAtTime(b,t+.12);
+    g.gain.setValueAtTime(.15,t);g.gain.exponentialRampToValueAtTime(.001,t+.18);
+    o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+.2);
+  }catch(e){}
+}
+function send(cid){const text=$('tx').value.trim();if(!text)return;$('tx').value='';beep(700,1300);
+  const btn=document.querySelector('.compose button');btn.classList.remove('fly');void btn.offsetWidth;btn.classList.add('fly');db.ref('chat/'+cid).push({uid:me.uid,name:chatName,text,at:firebase.database.ServerValue.TIMESTAMP}).catch(fail2)}
 function flag(cid,k){if(confirm('এই মেসেজটা অ্যাডমিনকে রিপোর্ট করবেন?'))db.ref('reports/'+k).set({cid,by:me.uid}).then(()=>alert('রিপোর্ট পাঠানো হয়েছে'),fail2)}
 function delMsg(cid,k){if(confirm('মেসেজ মুছবেন?')){db.ref('chat/'+cid+'/'+k).remove().catch(fail2);db.ref('reports/'+k).remove().catch(()=>{})}}
 function studentHome(p){
