@@ -235,7 +235,7 @@ let auth=null,signing=false;
 
 function authView(body){
   role=null;frame('','');document.body.classList.add('auth');
-  $('app').innerHTML=`<div class="brand"><span>🎓</span><h1>${esc(cfg.name)}</h1><p>চালিয়ে যেতে লগইন করুন</p></div><div class="card sheet">${body}<p class="msg" id="msg" role="alert"></p></div>`;
+  $('app').innerHTML=`<div class="brand"><span>🧑🏻‍🏫</span><h1>${esc(cfg.name)}</h1><p>চালিয়ে যেতে লগইন করুন</p></div><div class="card sheet">${body}<p class="msg" id="msg" role="alert"></p></div>`;
 }
 function say(t,ok){const m=$('msg');if(m){m.textContent=t;m.className='msg'+(ok?' ok':'')}}
 function login(){
