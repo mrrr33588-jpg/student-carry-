@@ -67,11 +67,67 @@ function save(){
 // স্টুডেন্ট ও গ্রুপ: প্রতিটা অ্যাকাউন্টের নিজের জায়গায় (users/UID)
 function push(){
   if(!uid)return;
+  if(sg){ // শেয়ার গ্রুপ: শুধু যে স্টুডেন্ট বদলেছে সেটাই লেখা হয়
+    const old=snap,now={},ref=db.ref('shared/'+sg.id+'/students');
+    students.forEach(s=>now[s.id]=JSON.stringify(s));snap=now;
+    const bad=()=>alert('শেয়ার গ্রুপে সেভ হয়নি');
+    Object.keys(now).forEach(k=>{if(now[k]!==old[k])ref.child(k).set(JSON.parse(now[k])).catch(bad)});
+    Object.keys(old).forEach(k=>{if(!(k in now))ref.child(k).remove().catch(bad)});
+    return;
+  }
   const id=uid,key='sc_pending_'+id,text=JSON.stringify({students,groups});
   try{localStorage.setItem(key,text)}catch(e){}
   db.ref('users/'+id).set(JSON.parse(text))
     .then(()=>{if(localStorage.getItem(key)===text)localStorage.removeItem(key)})
     .catch(()=>alert('Firebase-এ সেভ হয়নি। Database Rules ও ইন্টারনেট দেখুন।'));
+}
+let sg=null,own=null,snap={},index=[];
+function leave(){
+  if(!sg)return;
+  db.ref('shared/'+sg.id+'/students').off();
+  students=own.students;groups=own.groups;sg=null;snap={};curG=null;
+}
+function openShared(id,name){
+  leave();own={students,groups};sg={id,name};students=[];groups=[];curG=null;snap={};
+  home();
+  db.ref('shared/'+id+'/students').on('value',v=>{
+    fix({students:v.val()});groups=[];snap={};students.forEach(s=>snap[s.id]=JSON.stringify(s));
+    if($('list'))home();
+  },()=>{leave();home();alert('গ্রুপ খোলা যায়নি')});
+}
+async function createShared(){
+  const name=(prompt('শেয়ার গ্রুপের নাম')||'').trim();if(!name)return;
+  const pass=(prompt('গ্রুপের পাসওয়ার্ড (অন্তত ৪ অক্ষর)')||'').trim();if(pass.length<4)return alert('অন্তত ৪ অক্ষর দিন');
+  const id=db.ref('groupIndex').push().key;
+  try{
+    await db.ref('secrets/'+id).set(pass);
+    await db.ref('groupIndex/'+id).set({name,owner:uid});
+    await db.ref('members/'+id+'/'+uid).set(pass);
+    openShared(id,name);
+  }catch(e){alert('গ্রুপ বানানো যায়নি। Database Rules দেখুন।')}
+}
+async function joinShared(i){
+  const g=index[i];
+  try{
+    const me=db.ref('members/'+g.id+'/'+uid);
+    if(!(await me.get()).exists()){
+      const pass=(prompt('"'+g.name+'" গ্রুপের পাসওয়ার্ড')||'').trim();if(!pass)return;
+      await me.set(pass);
+    }
+    openShared(g.id,g.name);
+  }catch(e){alert('পাসওয়ার্ড ভুল, অথবা ইন্টারনেট/Rules সমস্যা')}
+}
+function findGroups(){
+  const q=$('gq').value.trim().toLowerCase(),hit=n=>String(n).toLowerCase().includes(q);
+  $('mine').innerHTML=groups.filter(x=>hit(x.name)).map(x=>`<div class="bar" onclick="curG=${Number(x.id)};home()">👤 <b>${esc(x.name)}</b><small>${students.filter(s=>s.gid===x.id).length} জন</small></div>`).join('');
+  $('pub').innerHTML=index.map((g,i)=>hit(g.name)?`<div class="bar" onclick="joinShared(${i})">👥 <b>${esc(g.name)}</b><small>শেয়ার</small></div>`:'').join('');
+}
+async function loadIndex(){
+  try{
+    const v=(await db.ref('groupIndex').get()).val()||{};
+    index=Object.entries(v).map(([id,g])=>({id,name:g.name}));
+    if($('gq'))findGroups();
+  }catch(e){}
 }
 const list=v=>Object.values(v||{}).filter(Boolean);
 function fix(d){
@@ -177,7 +233,7 @@ function start(){
   let inside=false;
   auth.onAuthStateChanged(async u=>{
     if(signing)return;
-    if(!u){uid=null;students=[];groups=[];curG=null;if(inside){inside=false;login()}return}
+    if(!u){leave();uid=null;index=[];students=[];groups=[];curG=null;if(inside){inside=false;login()}return}
     say('তথ্য আনা হচ্ছে…',true);
     try{
       if(!await loadData(u.uid))return;
@@ -191,12 +247,15 @@ function home(){
   const p=mine.filter(s=>s.attendance.some(a=>a.date===t&&a.status==='উপস্থিত')).length;
   frame('home',`${cfg.notice?`<div class="card">📢 ${esc(cfg.notice)}</div>`:''}
   <div class="stats"><div><b>${mine.length}</b>স্টুডেন্ট</div><div><b>${p}</b>আজ উপস্থিত</div><div><b>${groups.length}</b>গ্রুপ</div></div>
-  ${g?`<button class="alt" onclick="curG=null;home()">← সব গ্রুপ</button><h3>👥 ${esc(g.name)}</h3>
+  ${sg?`<button class="alt" onclick="leave();home()">← সব গ্রুপ</button><h3>👥 ${esc(sg.name)} (শেয়ার)</h3>`
+  :g?`<button class="alt" onclick="curG=null;home()">← সব গ্রুপ</button><h3>👤 ${esc(g.name)}</h3>
   <div class="row"><button class="alt" onclick="renameGroup()">✏️ নাম বদলান</button><button class="red" onclick="delGroup()">গ্রুপ মুছুন</button></div>`
-  :`<div class="card"><h3>আমার গ্রুপ</h3>${groups.map(x=>`<div class="bar" onclick="curG=${Number(x.id)};home()">👥 <b>${esc(x.name)}</b><small>${students.filter(s=>s.gid===x.id).length} জন</small></div>`).join('')}<button class="green" onclick="addGroup()">+ নতুন গ্রুপ</button></div>`}
+  :`<div class="card"><h3>গ্রুপ</h3><input id="gq" type="search" placeholder="🔍 গ্রুপের নাম লিখে খুঁজুন" oninput="findGroups()"><div id="mine"></div><div id="pub"></div>
+  <button class="green" onclick="addGroup()">+ পার্সোনাল গ্রুপ</button><button onclick="createShared()">+ শেয়ার গ্রুপ</button></div>`}
   <input id="q" placeholder="🔍 নাম বা রোল দিয়ে খুঁজুন" oninput="renderList()">
   <button onclick="openForm()">+ নতুন স্টুডেন্ট</button><div id="list"></div>`);
   renderList();
+  if($('gq')){findGroups();loadIndex()}
 }
 function addGroup(){const name=(prompt('গ্রুপের নাম')||'').trim();if(!name)return;curG=Date.now();groups.push({id:curG,name});push();home()}
 function renameGroup(){const g=groups.find(x=>x.id===curG),name=(prompt('নতুন নাম',g.name)||'').trim();if(!name)return;g.name=name;push();home()}
@@ -256,6 +315,7 @@ function mark(id,i){const d=$('ad').value,y=scrollY;if(!d)return;setAtt(students
 function allPresent(){const d=$('ad').value;if(!d)return;students.filter(s=>!curG||s.gid===curG).forEach(s=>setAtt(s,d,'উপস্থিত'));push();attendance(d)}
 
 function settings(){
+  leave();
   const path=['বাংলাদেশ','রেসিডেন্সিয়াল','অ্যাটেন্টিভ','অ্যাডমিন'];
   frame('set',`<div class="card"><h3>দেখতে কেমন হবে</h3>
   <button class="alt" onclick="cfg.dark=!cfg.dark;save();settings()">🌙 ডার্ক মোড: ${cfg.dark?'চালু':'বন্ধ'}</button>
