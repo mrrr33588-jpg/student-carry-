@@ -255,7 +255,7 @@ function resetPass(){
   if(!email)return say('আগে ইমেইল লিখুন');
   auth.sendPasswordResetEmail(email).then(()=>say('অ্যাকাউন্ট থাকলে রিসেট লিংক ইমেইলে যাবে।',true)).catch(fail);
 }
-function logout(){auth.signOut()}
+function logout(){try{sessionStorage.removeItem('sc_view')}catch(e){}auth.signOut()}
 function start(){
   login();
   if(!window.firebase||!firebase.auth)return ready();
@@ -270,7 +270,7 @@ function start(){
     say('তথ্য আনা হচ্ছে…',true);
     try{
       if(!await loadData(u.uid))return;
-      inside=true;role='user';document.body.classList.remove('auth');home();route();
+      inside=true;role='user';document.body.classList.remove('auth');restoreView(u.uid);route();
     }catch(e){await auth.signOut();say('তথ্য আনা যায়নি। ইন্টারনেট ও Database Rules দেখুন।')}
   });
 }
@@ -422,7 +422,29 @@ function route(){
   history.replaceState(null,'',location.pathname);
 }
 addEventListener('hashchange',route);
+// রিফ্রেশ দিলে যে পেজে ছিলেন সেখানেই ফেরা
+['home','attendance','reports','settings','profile'].forEach(n=>{
+  const f=window[n];
+  window[n]=(...a)=>{
+    f(...a);
+    try{sessionStorage.setItem('sc_view',JSON.stringify({uid,n,arg:a[0],curG,sg:sg&&{id:sg.id,name:sg.name}}))}catch(e){}
+  };
+});
+function restoreView(id){
+  let v=null;try{v=JSON.parse(sessionStorage.getItem('sc_view'))}catch(e){}
+  if(!v||v.uid!==id)return home();
+  const go=()=>{
+    if(v.n==='profile'){if(students.some(s=>s.id===v.arg))profile(v.arg);else home()}
+    else if(v.n==='attendance'||v.n==='reports')window[v.n](v.arg||undefined);
+    else window[v.n]();
+  };
+  if(v.sg&&v.n!=='settings'){
+    openShared(v.sg.id,v.sg.name);
+    db.ref('shared/'+v.sg.id+'/students').once('value').then(go).catch(()=>{});
+  }else{curG=v.curG;go()}
+}
 start();
+if(sessionStorage.getItem('sc_view'))say('অপেক্ষা করুন…',true);
 </script>
 </body>
 </html>
