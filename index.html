@@ -324,6 +324,11 @@ function start(){
   auth=firebase.auth();
   auth.setPersistence(firebase.auth.Auth.Persistence.SESSION).catch(()=>{});
   db=firebase.database();
+  db.ref('public/cfg').on('value',v=>{const c=v.val();if(!c)return;
+    cfg.name=c.name||cfg.name;if(/^#[0-9a-f]{6}$/i.test(c.color))cfg.color=c.color;cfg.logo=String(c.logo||'').startsWith('data:image/')?c.logo:'';save();
+    document.documentElement.style.setProperty('--main',cfg.color);document.body.style.setProperty('--main',cfg.color);
+    $('head').innerHTML=(cfg.logo?`<img src="${esc(cfg.logo)}">`:'')+`<b>${esc(cfg.name)}</b>`;
+  },()=>{});
   db.ref('public/loginIcon').on('value',v=>{const d=v.val()||'';try{localStorage.setItem('sc_icon',d)}catch(e){}if($('bic'))$('bic').innerHTML=loginIcon()},()=>{});
   let inside=false;
   auth.onAuthStateChanged(async u=>{
@@ -441,13 +446,14 @@ function restore(inp){
 }
 function openAdmin(){
   if(role!=='admin'&&prompt('অ্যাডমিন পাসওয়ার্ড দিন')!==cfg.adminPass)return alert('ভুল পাসওয়ার্ড');
-  frame('set',`<div class="card"><h3>অ্যাপ কন্ট্রোল</h3><input id="an" value="${esc(cfg.name)}" placeholder="অ্যাপের নাম"><small>রঙ</small><input id="ac" type="color" value="${esc(cfg.color)}" style="height:50px"><button onclick="saveCfg()">সেভ করুন</button>
-  <small>লোগো</small><input type="file" accept="image/*" onchange="pick(this,d=>{cfg.logo=d;save();openAdmin()})"><button class="alt" onclick="delete cfg.logo;save();openAdmin()">লোগো সরান</button></div>
+  frame('set',`<button class="alt" onclick="adminPanel()">← প্যানেল</button><div class="card"><h3>অ্যাপ কন্ট্রোল</h3><input id="an" value="${esc(cfg.name)}" placeholder="অ্যাপের নাম"><small>রঙ</small><input id="ac" type="color" value="${esc(cfg.color)}" style="height:50px"><button onclick="saveCfg()">সেভ করুন</button>
+  <small>লোগো</small><input type="file" accept="image/*" onchange="pick(this,d=>{cfg.logo=d;save();pubCfg();openAdmin()})"><button class="alt" onclick="delete cfg.logo;save();pubCfg();openAdmin()">লোগো সরান</button></div>
   <div class="card"><h3>অ্যাডমিন পাসওয়ার্ড</h3><input id="np" placeholder="নতুন পাসওয়ার্ড"><button onclick="changePass()">বদলান</button></div>
   <button class="red" onclick="clearAll()">সব স্টুডেন্ট ডেটা মুছুন</button>`);
   role='admin';
 }
-function saveCfg(){cfg.name=$('an').value.trim()||'Student Carry';cfg.color=$('ac').value;save();openAdmin();alert('সেভ হয়েছে')}
+function pubCfg(){db.ref('public/cfg').set({name:cfg.name,color:cfg.color,logo:cfg.logo||null}).catch(()=>alert('সবার জন্য সেভ হয়নি। Rules দেখুন।'))}
+function saveCfg(){cfg.name=$('an').value.trim()||'Student Carry';cfg.color=$('ac').value;save();pubCfg();openAdmin();alert('সেভ হয়েছে')}
 function addTeacher(){const user=$('tu').value.trim(),pass=$('tp').value;if(!user||!pass||user.toLowerCase()==='admin'||teachers.some(t=>t.user===user))return alert('অন্য ইউজারনেম ও পাসওয়ার্ড দিন');teachers.push({user,pass});save();openAdmin()}
 function delTeacher(i){if(confirm('মুছবেন?')){teachers.splice(i,1);save();openAdmin()}}
 function changePass(){const p=$('np').value;if(p.length<6)return alert('অন্তত ৬ অক্ষর দিন');cfg.adminPass=p;save();openAdmin();alert('বদলেছে')}
