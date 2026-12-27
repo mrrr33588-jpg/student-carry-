@@ -54,13 +54,43 @@ button:disabled{opacity:.6}
 <nav id="nav"></nav>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 function load(k,d){try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}}
-let students=load('sc_students',[]),teachers=load('sc_teachers',[]),cfg=load('sc_cfg',{});
+let students=[],groups=[],curG=null,uid=null,db=null,teachers=load('sc_teachers',[]),cfg=load('sc_cfg',{});
 cfg=Object.assign({name:'Student Carry',color:'#2d6cdf',adminPass:'sabbirfx.pig',notice:''},cfg);
 let role=null,cur=null,step=0,photo='';
-function save(){try{localStorage.setItem('sc_students',JSON.stringify(students));localStorage.setItem('sc_teachers',JSON.stringify(teachers));localStorage.setItem('sc_cfg',JSON.stringify(cfg))}catch(e){alert('ডেটা সেভ হয়নি। ব্রাউজারের জায়গা বা সেটিং দেখুন।')}}
+function save(){
+  try{localStorage.setItem('sc_cfg',JSON.stringify(cfg))}catch(e){}
+}
+// স্টুডেন্ট ও গ্রুপ: প্রতিটা অ্যাকাউন্টের নিজের জায়গায় (users/UID)
+function push(){
+  if(!uid)return;
+  const id=uid,key='sc_pending_'+id,text=JSON.stringify({students,groups});
+  try{localStorage.setItem(key,text)}catch(e){}
+  db.ref('users/'+id).set(JSON.parse(text))
+    .then(()=>{if(localStorage.getItem(key)===text)localStorage.removeItem(key)})
+    .catch(()=>alert('Firebase-এ সেভ হয়নি। Database Rules ও ইন্টারনেট দেখুন।'));
+}
+const list=v=>Object.values(v||{}).filter(Boolean);
+function fix(d){
+  students=list(d&&d.students).map(s=>({...s,results:list(s.results),attendance:list(s.attendance),behavior:list(s.behavior)}));
+  groups=list(d&&d.groups);
+}
+async function loadData(id){
+  const pending=load('sc_pending_'+id,null);
+  const data=pending||(await db.ref('users/'+id).get()).val();
+  if(!auth.currentUser||auth.currentUser.uid!==id)return false;
+  uid=id;curG=null;fix(data);
+  if(pending)push();
+  const old=load('sc_students',[]);
+  if(old.length&&confirm('এই ফোনে আগের '+old.length+' জন স্টুডেন্টের তথ্য আছে। এই অ্যাকাউন্টে নেবেন? (শুধু তথ্যটা আপনার হলে OK দিন)')){
+    students=students.concat(old.filter(o=>!students.some(s=>s.id===o.id)));
+    localStorage.removeItem('sc_students');push();
+  }
+  return true;
+}
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const get=()=>students.find(s=>s.id===cur);
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
@@ -143,33 +173,44 @@ function start(){
   firebase.initializeApp(firebaseConfig);
   auth=firebase.auth();
   auth.setPersistence(firebase.auth.Auth.Persistence.SESSION).catch(()=>{});
+  db=firebase.database();
   let inside=false;
-  auth.onAuthStateChanged(u=>{
+  auth.onAuthStateChanged(async u=>{
     if(signing)return;
-    if(u){inside=true;role='user';document.body.classList.remove('auth');home()}
-    else if(inside){inside=false;login()}
+    if(!u){uid=null;students=[];groups=[];curG=null;if(inside){inside=false;login()}return}
+    say('তথ্য আনা হচ্ছে…',true);
+    try{
+      if(!await loadData(u.uid))return;
+      inside=true;role='user';document.body.classList.remove('auth');home();
+    }catch(e){await auth.signOut();say('তথ্য আনা যায়নি। ইন্টারনেট ও Database Rules দেখুন।')}
   });
 }
 function home(){
-  const t=today(),p=students.filter(s=>s.attendance.some(a=>a.date===t&&a.status==='উপস্থিত')).length;
-  const classes=[...new Set(students.map(s=>s.cls).filter(Boolean))];
+  const t=today(),g=groups.find(x=>x.id===curG);if(!g)curG=null;
+  const mine=students.filter(s=>!curG||s.gid===curG);
+  const p=mine.filter(s=>s.attendance.some(a=>a.date===t&&a.status==='উপস্থিত')).length;
   frame('home',`${cfg.notice?`<div class="card">📢 ${esc(cfg.notice)}</div>`:''}
-  <div class="stats"><div><b>${students.length}</b>স্টুডেন্ট</div><div><b>${p}</b>আজ উপস্থিত</div><div><b>${classes.length}</b>ক্লাস</div></div>
+  <div class="stats"><div><b>${mine.length}</b>স্টুডেন্ট</div><div><b>${p}</b>আজ উপস্থিত</div><div><b>${groups.length}</b>গ্রুপ</div></div>
+  ${g?`<button class="alt" onclick="curG=null;home()">← সব গ্রুপ</button><h3>👥 ${esc(g.name)}</h3>
+  <div class="row"><button class="alt" onclick="renameGroup()">✏️ নাম বদলান</button><button class="red" onclick="delGroup()">গ্রুপ মুছুন</button></div>`
+  :`<div class="card"><h3>আমার গ্রুপ</h3>${groups.map(x=>`<div class="bar" onclick="curG=${Number(x.id)};home()">👥 <b>${esc(x.name)}</b><small>${students.filter(s=>s.gid===x.id).length} জন</small></div>`).join('')}<button class="green" onclick="addGroup()">+ নতুন গ্রুপ</button></div>`}
   <input id="q" placeholder="🔍 নাম বা রোল দিয়ে খুঁজুন" oninput="renderList()">
-  <select id="fc" onchange="renderList()"><option value="">সব ক্লাস</option>${classes.map(c=>`<option>${esc(c)}</option>`).join('')}</select>
   <button onclick="openForm()">+ নতুন স্টুডেন্ট</button><div id="list"></div>`);
   renderList();
 }
+function addGroup(){const name=(prompt('গ্রুপের নাম')||'').trim();if(!name)return;curG=Date.now();groups.push({id:curG,name});push();home()}
+function renameGroup(){const g=groups.find(x=>x.id===curG),name=(prompt('নতুন নাম',g.name)||'').trim();if(!name)return;g.name=name;push();home()}
+function delGroup(){if(!confirm('গ্রুপ মুছবেন? স্টুডেন্টরা থেকে যাবে।'))return;groups=groups.filter(x=>x.id!==curG);students.forEach(s=>{if(s.gid===curG)delete s.gid});curG=null;push();home()}
 function renderList(){
-  const q=$('q').value.toLowerCase(),c=$('fc').value;
-  const f=students.filter(s=>(s.name.toLowerCase().includes(q)||String(s.roll).toLowerCase().includes(q))&&(!c||s.cls===c)).sort((a,b)=>String(a.roll).localeCompare(String(b.roll),undefined,{numeric:true}));
-  $('list').innerHTML=f.map(s=>`<div class="bar" onclick="profile(${s.id})">${av(s)}<div><b>${esc(s.name)}</b><br><small>রোল ${esc(s.roll)} · ক্লাস ${esc(s.cls)}</small></div></div>`).join('')||'<p><small>কোনো স্টুডেন্ট নেই</small></p>';
+  const q=$('q').value.toLowerCase();
+  const f=students.filter(s=>(!curG||s.gid===curG)&&(s.name.toLowerCase().includes(q)||String(s.roll).toLowerCase().includes(q))).sort((a,b)=>String(a.roll).localeCompare(String(b.roll),undefined,{numeric:true}));
+  $('list').innerHTML=f.map(s=>`<div class="bar" onclick="profile(${Number(s.id)})">${av(s)}<div><b>${esc(s.name)}</b><br><small>রোল ${esc(s.roll)} · ক্লাস ${esc(s.cls)}</small></div></div>`).join('')||'<p><small>কোনো স্টুডেন্ট নেই</small></p>';
 }
 const F=[['name','নাম'],['roll','রোল'],['cls','ক্লাস'],['father','বাবার নাম'],['mother','মায়ের নাম'],['phone','মোবাইল নম্বর'],['whatsapp','হোয়াটসঅ্যাপ নম্বর (01XXXXXXXXX)'],['blood','রক্তের গ্রুপ'],['address','ঠিকানা']];
 function openForm(edit){
   if(!edit)cur=null;
   const s=edit?get():{};photo=s.photo||'';
-  frame('home',`<div class="card"><h3>${edit?'তথ্য এডিট':'নতুন স্টুডেন্ট'}</h3><small>ছবি</small><input type="file" accept="image/*" onchange="pick(this,d=>photo=d)">
+  frame('home',`<div class="card"><h3>${edit?'তথ্য এডিট':'নতুন স্টুডেন্ট'}</h3><small>গ্রুপ</small><select id="gp"><option value="">গ্রুপ ছাড়া</option>${groups.map(g=>`<option value="${Number(g.id)}" ${(edit?s.gid:curG)===g.id?'selected':''}>${esc(g.name)}</option>`).join('')}</select><small>ছবি</small><input type="file" accept="image/*" onchange="pick(this,d=>photo=d)">
   ${F.map(f=>`<input id="${f[0]}" placeholder="${f[1]}" value="${esc(s[f[0]])}">`).join('')}
   <button onclick="saveStudent()">সেভ করুন</button><button class="alt" onclick="${edit?'profile(cur)':'home()'}">বাতিল</button></div>`);
 }
@@ -180,10 +221,10 @@ function pick(inp,done){
   img.src=URL.createObjectURL(file);
 }
 function saveStudent(){
-  const d={photo};F.forEach(f=>d[f[0]]=$(f[0]).value.trim());
+  const d={photo,gid:Number($('gp').value)||null};F.forEach(f=>d[f[0]]=$(f[0]).value.trim());
   if(!d.name)return alert('নাম দিন');
   if(cur)Object.assign(get(),d);else{cur=Date.now();students.push({id:cur,results:[],attendance:[],behavior:[],...d})}
-  save();profile(cur);
+  push();profile(cur);
 }
 function rows(type,arr,text){return arr.map((x,i)=>`<div class="line"><span>${text(x)}</span><button class="red" onclick="del('${type}',${i})">×</button></div>`).join('')}
 function profile(id){
@@ -201,18 +242,18 @@ function profile(id){
   <select id="rt"><option value="5">5 অসাধারণ</option><option value="4">4 ভালো</option><option value="3">3 মোটামুটি</option><option value="2">2 উন্নতি দরকার</option><option value="1">1 খারাপ</option></select><input id="nt" placeholder="মন্তব্য"><button onclick="addBehavior()">যোগ করুন</button></div>
   <button onclick="window.print()">🖨️ রিপোর্ট প্রিন্ট</button><button class="alt" onclick="openForm(true)">✏️ এডিট</button><button class="red" onclick="removeStudent()">স্টুডেন্ট মুছুন</button>`);
 }
-function del(t,i){if(confirm('মুছবেন?')){get()[t].splice(i,1);save();profile(cur)}}
-function addResult(){const exam=$('ex').value.trim(),marks=Number($('mk').value),total=Number($('tt').value);if(!exam||total<=0||marks<0||marks>total)return alert('সঠিক তথ্য দিন');get().results.push({exam,marks,total});save();profile(cur)}
-function addBehavior(){get().behavior.push({rating:Number($('rt').value),note:$('nt').value.trim()});save();profile(cur)}
-function removeStudent(){if(confirm('সত্যিই মুছবেন?')){students=students.filter(s=>s.id!==cur);save();home()}}
+function del(t,i){if(confirm('মুছবেন?')){get()[t].splice(i,1);push();profile(cur)}}
+function addResult(){const exam=$('ex').value.trim(),marks=Number($('mk').value),total=Number($('tt').value);if(!exam||total<=0||marks<0||marks>total)return alert('সঠিক তথ্য দিন');get().results.push({exam,marks,total});push();profile(cur)}
+function addBehavior(){get().behavior.push({rating:Number($('rt').value),note:$('nt').value.trim()});push();profile(cur)}
+function removeStudent(){if(confirm('সত্যিই মুছবেন?')){students=students.filter(s=>s.id!==cur);push();home()}}
 
 function attendance(date=today()){
-  frame('att',`<div class="card"><h3>পুরো ক্লাসের হাজিরা</h3><input type="date" id="ad" value="${esc(date)}" onchange="attendance(this.value)"><button class="green" onclick="allPresent()">সবাইকে উপস্থিত দিন</button></div>
-  ${students.map(s=>{const a=s.attendance.find(x=>x.date===date)||{};return `<div class="card"><b>${esc(s.name)}</b> <small>রোল ${esc(s.roll)}</small><div class="row">${['উপস্থিত','অনুপস্থিত','ছুটি'].map((v,i)=>`<button class="${a.status===v?['green','red',''][i]:'alt'}" onclick="mark(${s.id},${i})">${v}</button>`).join('')}</div></div>`}).join('')||'<p><small>আগে স্টুডেন্ট যোগ করুন</small></p>'}`);
+  frame('att',`<div class="card"><h3>হাজিরা</h3><select onchange="curG=Number(this.value)||null;attendance($('ad').value)"><option value="">সব স্টুডেন্ট</option>${groups.map(g=>`<option value="${Number(g.id)}" ${curG===g.id?'selected':''}>${esc(g.name)}</option>`).join('')}</select><input type="date" id="ad" value="${esc(date)}" onchange="attendance(this.value)"><button class="green" onclick="allPresent()">সবাইকে উপস্থিত দিন</button></div>
+  ${students.filter(s=>!curG||s.gid===curG).map(s=>{const a=s.attendance.find(x=>x.date===date)||{};return `<div class="card"><b>${esc(s.name)}</b> <small>রোল ${esc(s.roll)}</small><div class="row">${['উপস্থিত','অনুপস্থিত','ছুটি'].map((v,i)=>`<button class="${a.status===v?['green','red',''][i]:'alt'}" onclick="mark(${s.id},${i})">${v}</button>`).join('')}</div></div>`}).join('')||'<p><small>আগে স্টুডেন্ট যোগ করুন</small></p>'}`);
 }
 function setAtt(s,date,status){s.attendance=s.attendance.filter(a=>a.date!==date);s.attendance.push({date,status})}
-function mark(id,i){const d=$('ad').value,y=scrollY;if(!d)return;setAtt(students.find(s=>s.id===id),d,['উপস্থিত','অনুপস্থিত','ছুটি'][i]);save();attendance(d);scrollTo(0,y)}
-function allPresent(){const d=$('ad').value;if(!d)return;students.forEach(s=>setAtt(s,d,'উপস্থিত'));save();attendance(d)}
+function mark(id,i){const d=$('ad').value,y=scrollY;if(!d)return;setAtt(students.find(s=>s.id===id),d,['উপস্থিত','অনুপস্থিত','ছুটি'][i]);push();attendance(d);scrollTo(0,y)}
+function allPresent(){const d=$('ad').value;if(!d)return;students.filter(s=>!curG||s.gid===curG).forEach(s=>setAtt(s,d,'উপস্থিত'));push();attendance(d)}
 
 function settings(){
   const path=['বাংলাদেশ','রেসিডেন্সিয়াল','অ্যাটেন্টিভ','অ্যাডমিন'];
@@ -231,12 +272,12 @@ function exportCsv(){
   const cell=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
   download('students.csv','\ufeff'+[F.map(f=>f[1]),...students.map(s=>F.map(f=>s[f[0]]))].map(r=>r.map(cell).join(',')).join('\n'));
 }
-function backup(){download('student-carry-backup.json',JSON.stringify({students}))}
+function backup(){download('student-carry-backup.json',JSON.stringify({students,groups}))}
 function restore(inp){
   const r=new FileReader();
-  r.onload=()=>{try{const d=JSON.parse(r.result).students;
+  r.onload=()=>{try{const all=JSON.parse(r.result),d=all.students;
     if(!d.every(s=>typeof s.name==='string'&&s.name&&Number.isInteger(s.id)&&['results','attendance','behavior'].every(k=>Array.isArray(s[k]))))throw 0;
-    if(confirm('এখনকার স্টুডেন্ট ডেটা বদলে যাবে। ঠিক আছে?')){students=d;save();home()}
+    if(confirm('এখনকার স্টুডেন্ট ডেটা বদলে যাবে। ঠিক আছে?')){students=d;groups=list(all.groups);push();home()}
   }catch(e){alert('ফাইলটা ঠিক না')}};
   if(inp.files[0])r.readAsText(inp.files[0]);
 }
@@ -252,7 +293,7 @@ function saveCfg(){cfg.name=$('an').value.trim()||'Student Carry';cfg.color=$('a
 function addTeacher(){const user=$('tu').value.trim(),pass=$('tp').value;if(!user||!pass||user.toLowerCase()==='admin'||teachers.some(t=>t.user===user))return alert('অন্য ইউজারনেম ও পাসওয়ার্ড দিন');teachers.push({user,pass});save();openAdmin()}
 function delTeacher(i){if(confirm('মুছবেন?')){teachers.splice(i,1);save();openAdmin()}}
 function changePass(){const p=$('np').value;if(p.length<6)return alert('অন্তত ৬ অক্ষর দিন');cfg.adminPass=p;save();openAdmin();alert('বদলেছে')}
-function clearAll(){if(confirm('সব ডেটা মুছে যাবে। নিশ্চিত?')){students=[];save();home()}}
+function clearAll(){if(confirm('সব ডেটা মুছে যাবে। নিশ্চিত?')){students=[];groups=[];push();home()}}
 start();
 </script>
 </body>
