@@ -110,6 +110,10 @@ body.room .msgrow.me .bub{background:var(--main);margin-left:auto}
 @keyframes pop{from{opacity:0;transform:translateY(16px) scale(.9)}}
 .compose button.fly{animation:fly .4s}@keyframes fly{50%{transform:translateX(7px) rotate(-18deg) scale(1.12)}}
 @media (prefers-reduced-motion:reduce){.msgrow.new,.compose button.fly{animation:none}}
+.tray{display:flex;flex-wrap:wrap;gap:6px}.tray button{width:auto;flex:1;margin:0;padding:10px}
+.tray.emo button{flex:none;font-size:22px;background:none;padding:6px}
+.bub img,.bub video{max-width:100%;max-height:240px;border-radius:12px;display:block}
+.compose #plus{width:46px;height:46px}
 @media print{.send,header,nav,button,input,select,textarea{display:none}}
 </style>
 </head>
@@ -235,7 +239,7 @@ let auth=null,signing=false;
 
 function authView(body){
   role=null;frame('','');document.body.classList.add('auth');
-  $('app').innerHTML=`<div class="brand"><span>🧑🏻‍🏫</span><h1>${esc(cfg.name)}</h1><p>চালিয়ে যেতে লগইন করুন</p></div><div class="card sheet">${body}<p class="msg" id="msg" role="alert"></p></div>`;
+  $('app').innerHTML=`<div class="brand"><span>🎓</span><h1>${esc(cfg.name)}</h1><p>চালিয়ে যেতে লগইন করুন</p></div><div class="card sheet">${body}<p class="msg" id="msg" role="alert"></p></div>`;
 }
 function say(t,ok){const m=$('msg');if(m){m.textContent=t;m.className='msg'+(ok?' ok':'')}}
 function login(){
@@ -482,7 +486,9 @@ function restoreView(id){
 // ===== টিচার / স্টুডেন্ট / অ্যাডমিন =====
 const ADMIN='sb2864699@gmail.com';
 let me=null,refs=[];
-const isAdmin=()=>{const u=auth&&auth.currentUser;return !!u&&u.email===ADMIN&&u.emailVerified};
+const isAdmin=()=>{const u=auth&&auth.currentUser;return !!u&&u.emailVerified&&(u.email===ADMIN||extraAdmin===u.email)};
+let extraAdmin='';
+const mailKey=e=>e.toLowerCase().replace(/\./g,',');
 const val=async p=>(await db.ref(p).get()).val();
 const watch=(q,f)=>{refs.push(q);q.on('value',v=>f(v.val()),()=>{})};
 const off=()=>{refs.forEach(r=>r.off());refs=[]};
@@ -493,6 +499,7 @@ const out='<button class="red" onclick="logout()">লগআউট</button>';
 function blockedView(){off();leave();uid=null;screen('<div class="card">⛔ আপনার অ্যাকাউন্ট ব্লক করা হয়েছে। অ্যাডমিনের সাথে যোগাযোগ করুন।</div>'+out)}
 async function gate(u){
   off();me=u;mark2();
+  if(u.email&&u.emailVerified&&u.email!==ADMIN)extraAdmin=await val('admins/'+mailKey(u.email)).then(v=>v?u.email:'').catch(()=>'');
   if(!isAdmin()){
     if(await val('blocked/'+u.uid))return blockedView();
     watch(db.ref('blocked/'+u.uid),b=>{if(b)blockedView()});
@@ -522,7 +529,7 @@ let chatName='';
 function room(cid,title,name,top){
   chatName=name;
   screen(`${top}<h3>👥 ${esc(title)}</h3><div id="board"></div><div class="card chatbox"><div id="chat" class="chat"></div>
-  <div class="compose"><input id="tx" maxlength="500" placeholder="মেসেজ লিখুন…" onkeydown="if(event.key==='Enter')send('${cid}')"><button aria-label="পাঠান" onclick="send('${cid}')">➤</button></div></div>`);
+  <div id="tray" class="tray" hidden></div><input id="fi" type="file" hidden onchange="sendFile('${cid}',this)"><div class="compose"><button id="plus" class="alt" aria-label="যোগ করুন" onclick="tray()">＋</button><input id="tx" maxlength="500" placeholder="মেসেজ লিখুন…" onkeydown="if(event.key==='Enter')send('${cid}')"><button aria-label="পাঠান" onclick="send('${cid}')">➤</button></div></div>`);
   document.body.classList.add('room');
   if(!isAdmin())gear();
   let seen=null;
@@ -530,8 +537,8 @@ function room(cid,title,name,top){
   let msgs={};
   const draw=()=>{const c=$('chat');if(!c)return;
     c.innerHTML=Object.entries(msgs).map(([k,m])=>{const mine=m.uid===me.uid,d=cards[m.uid]||{};
-      return `<div class="msgrow ${mine?'me':''} ${seen&&!seen.has(k)?'new':''}">${av({name:m.name||'?',photo:d.photo})}<div><div class="meta">${esc(m.name)}</div><div class="bub">${esc(m.text)}</div><div class="meta">${new Date(m.at).toLocaleTimeString('bn-BD',{hour:'numeric',minute:'2-digit'})}${isAdmin()?`<button onclick="delMsg('${cid}','${k}')">🗑️</button>`:mine?'':`<button onclick="flag('${cid}','${k}')">🚩</button>`}</div></div></div>`}).join('')||'<small>প্রথম মেসেজটা আপনিই দিন 👋</small>';
-    c.scrollTop=c.scrollHeight;if(seen)seen=new Set(Object.keys(msgs))};
+      return `<div class="msgrow ${mine?'me':''} ${seen&&!seen.has(k)?'new':''}">${av({name:m.name||'?',photo:d.photo})}<div><div class="meta">${esc(m.name)}</div><div class="bub">${body(cid,k,m)}</div><div class="meta">${new Date(m.at).toLocaleTimeString('bn-BD',{hour:'numeric',minute:'2-digit'})}${isAdmin()?`<button onclick="delMsg('${cid}','${k}')">🗑️</button>`:mine?'':`<button onclick="flag('${cid}','${k}')">🚩</button>`}</div></div></div>`}).join('')||'<small>প্রথম মেসেজটা আপনিই দিন 👋</small>';
+    hydrate(c,cid);c.scrollTop=c.scrollHeight;if(seen)seen=new Set(Object.keys(msgs))};
   watch(db.ref('chat/'+cid).limitToLast(100),v=>{msgs=v||{};
     if(seen&&Object.entries(msgs).some(([k,m])=>!seen.has(k)&&m.uid!==me.uid))beep(520,780);
     draw();if(!seen)seen=new Set(Object.keys(msgs));
@@ -568,10 +575,41 @@ function beep(a,b){
     o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+.2);
   }catch(e){}
 }
+// ছবি, ভিডিও, ফাইল, ইমোজি
+const files={};
+function tray(){const t=$('tray');t.hidden=!t.hidden;t.className='tray';
+  t.innerHTML=`<button class="alt" onclick="choosef('image/*')">📷 ছবি</button><button class="alt" onclick="choosef('video/*')">🎥 ভিডিও</button><button class="alt" onclick="choosef('.pdf,.doc,.docx,.ppt,.pptx,.xlsx,.txt,.zip')">📄 ফাইল</button><button class="alt" onclick="emoji()">😊 ইমোজি</button>`}
+function choosef(a){const f=$('fi');f.accept=a;f.value='';f.click()}
+function emoji(){const t=$('tray');t.className='tray emo';t.innerHTML=['😀','😂','🥰','😎','🤔','😢','😡','👍','👏','🙏','❤️','🔥','🎉','📚','✅','💯'].map(e=>`<button onclick="$('tx').value+='${e}'">${e}</button>`).join('')}
+const readURL=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)});
+const shrink=f=>new Promise((ok,no)=>{const i=new Image(),u=URL.createObjectURL(f);i.onload=()=>{const s=Math.min(1,1000/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.7))};i.onerror=no;i.src=u});
+async function sendFile(cid,inp){
+  const f=inp.files[0];if(!f)return;
+  const kind=f.type.startsWith('image/')?'img':f.type.startsWith('video/')?'vid':'file';
+  if(kind!=='img'&&f.size>1000000)return alert('ভিডিও বা ফাইল ১ MB-এর কম হতে হবে');
+  try{
+    const data=kind==='img'?await shrink(f):await readURL(f),ref=db.ref('chat/'+cid).push();
+    await db.ref('files/'+cid+'/'+ref.key).set(data);
+    await ref.set({uid:me.uid,name:chatName,text:f.name.slice(0,100),kind,at:firebase.database.ServerValue.TIMESTAMP});
+    $('tray').hidden=true;beep(700,1300);
+  }catch(e){fail2()}
+}
+function body(cid,k,m){
+  if(m.kind==='img')return `<img data-f="${k}" alt="ছবি">`;
+  if(m.kind)return `<span onclick="openFile('${cid}','${k}',this)">${m.kind==='vid'?'▶️':'📄'} ${esc(m.text)}</span>`;
+  return esc(m.text);
+}
+const getFile=async(cid,k)=>files[k]||(files[k]=await val('files/'+cid+'/'+k));
+function hydrate(c,cid){c.querySelectorAll('img[data-f]').forEach(async i=>{const d=await getFile(cid,i.dataset.f).catch(()=>null);if(d&&d.startsWith('data:image/')){i.onload=()=>c.scrollTop=c.scrollHeight;i.src=d}})}
+async function openFile(cid,k,el){
+  const d=await getFile(cid,k).catch(()=>null),name=el.textContent.slice(2).trim();if(!d)return fail2();
+  if(d.startsWith('data:video/')){const v=document.createElement('video');v.controls=true;v.src=d;el.replaceWith(v);v.play()}
+  else{const a=document.createElement('a');a.href=d;a.download=name;a.click()}
+}
 function send(cid){const text=$('tx').value.trim();if(!text)return;$('tx').value='';beep(700,1300);
-  const btn=document.querySelector('.compose button');btn.classList.remove('fly');void btn.offsetWidth;btn.classList.add('fly');db.ref('chat/'+cid).push({uid:me.uid,name:chatName,text,at:firebase.database.ServerValue.TIMESTAMP}).catch(fail2)}
+  const btn=document.querySelector('.compose button:last-child');btn.classList.remove('fly');void btn.offsetWidth;btn.classList.add('fly');db.ref('chat/'+cid).push({uid:me.uid,name:chatName,text,at:firebase.database.ServerValue.TIMESTAMP}).catch(fail2)}
 function flag(cid,k){if(confirm('এই মেসেজটা অ্যাডমিনকে রিপোর্ট করবেন?'))db.ref('reports/'+k).set({cid,by:me.uid}).then(()=>alert('রিপোর্ট পাঠানো হয়েছে'),fail2)}
-function delMsg(cid,k){if(confirm('মেসেজ মুছবেন?')){db.ref('chat/'+cid+'/'+k).remove().catch(fail2);db.ref('reports/'+k).remove().catch(()=>{})}}
+function delMsg(cid,k){if(confirm('মেসেজ মুছবেন?')){db.ref('chat/'+cid+'/'+k).remove().catch(fail2);db.ref('files/'+cid+'/'+k).remove().catch(()=>{});db.ref('reports/'+k).remove().catch(()=>{})}}
 function studentHome(p){
   watch(db.ref('studentClass/'+me.uid),async cid=>{
     refs.slice(refs.findIndex(r=>String(r).includes('/studentClass/'))+1).forEach(r=>r.off());
@@ -583,15 +621,19 @@ function studentHome(p){
 // অ্যাডমিন প্যানেল
 async function adminPanel(){
   off();leave();
+  const ad=auth.currentUser.email===ADMIN?await val('admins').then(v=>Object.keys(v||{})):null;
   const [cl,pr,sc,bl,rp]=await Promise.all(['classes','profiles','studentClass','blocked','reports'].map(val)).then(a=>a.map(x=>x||{}));
   const reps=await Promise.all(Object.entries(rp).map(async([k,r])=>{const m=await val('chat/'+r.cid+'/'+k);return m?`<div class="line"><span>${esc(m.name)}: ${esc(m.text)}</span><button class="red" onclick="delMsg('${r.cid}','${k}');adminPanel()">মুছুন</button></div>`:''}));
   screen(`<div class="card"><h3>অ্যাডমিন প্যানেল</h3><button onclick="setCode()">🔑 টিচার কোড ঠিক করুন</button><button class="alt" onclick="role='admin';openAdmin()">🎨 অ্যাপের নাম ও রঙ</button><button class="alt" onclick="location.href=location.pathname">← অ্যাপে ফিরুন</button></div>
+  ${ad?`<div class="card"><h3>অ্যাডমিন</h3>${ad.map(k=>`<div class="line"><span>${esc(k.replace(/,/g,'.'))}</span><button class="red" onclick="delAdmin(${esc(JSON.stringify(k))})">বাদ</button></div>`).join('')}<button class="green" onclick="addAdmin()">+ অ্যাডমিন যোগ করুন</button></div>`:''}
   <div class="card"><h3>ক্লাস গ্রুপ</h3>${Object.entries(cl).map(([k,c])=>`<div class="bar" onclick="openClass('${k}')">👥 <b>${esc(c.name)}</b></div>`).join('')}<button class="green" onclick="addClass()">+ নতুন ক্লাস</button></div>
   <div class="card"><h3>রিপোর্ট করা মেসেজ</h3>${reps.join('')||'<small>নেই</small>'}</div>
   <div class="card"><h3>অ্যাকাউন্ট</h3>${Object.entries(pr).map(([k,p])=>`<div style="border-bottom:1px solid var(--line);padding:8px 0"><b onclick="showInfo('${k}')">${esc(p.name)} ℹ️</b> <small>${p.role==='teacher'?'টিচার':'স্টুডেন্ট'} ${bl[k]?'⛔ ব্লক':''}<br>${esc(p.login)}</small>
   ${p.role==='student'?`<select onchange="setClass('${k}',this.value)"><option value="">ক্লাস নেই</option>${Object.entries(cl).map(([c,x])=>`<option value="${c}" ${sc[k]===c?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`:''}
   <div class="row"><button onclick="block('${k}',${!bl[k]})">${bl[k]?'আবার চালু':'ব্লক'}</button><button class="red" onclick="wipe('${k}')">ডিলিট</button></div></div>`).join('')||'<small>কেউ নেই</small>'}</div>`);
 }
+function addAdmin(){const e=(prompt('নতুন অ্যাডমিনের Gmail')||'').trim().toLowerCase();if(!e)return;if(!/^[^\s@\/#$\[\]]+@gmail\.com$/.test(e))return alert('সঠিক Gmail দিন');done(db.ref('admins/'+mailKey(e)).set(true))}
+function delAdmin(k){if(confirm('অ্যাডমিন থেকে বাদ দেবেন?'))done(db.ref('admins/'+k).remove())}
 const done=p=>p.then(adminPanel,fail2);
 function setCode(){const c=(prompt('নতুন টিচার কোড (অন্তত ৬ অক্ষর)')||'').trim();if(c.length>=6)db.ref('config/teacherCode').set(c).then(()=>alert('সেভ হয়েছে'),fail2)}
 function addClass(){const name=(prompt('ক্লাসের নাম')||'').trim();if(name)done(db.ref('classes').push({name}))}
