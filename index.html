@@ -70,7 +70,12 @@ button:focus-visible{outline:3px solid var(--main);outline-offset:2px}
 nav{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:536px;margin:auto;border:1px solid var(--line);border-radius:22px;padding:6px;box-shadow:0 10px 30px #0003}
 nav button{text-align:center;padding:6px;font-size:13px;line-height:1.6}
 nav button.on{background:color-mix(in srgb,var(--main),transparent 88%);border-radius:16px}
-@media print{header,nav,button,input,select,textarea{display:none}}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{border:1px solid var(--line);padding:6px;text-align:left}
+.idc{max-width:300px;margin:auto;text-align:center;border:3px solid var(--main);padding:0 0 14px;overflow:hidden}
+.idc h3{background:var(--main);color:#fff;margin:0 0 14px;padding:12px}
+.send{display:block;margin-top:6px;font-weight:700;color:#1f9d55}
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+@media print{.send,header,nav,button,input,select,textarea{display:none}}
 </style>
 </head>
 <body>
@@ -109,12 +114,15 @@ function push(){
 let sg=null,own=null,snap={},index=[];
 function leave(){
   if(!sg)return;
-  db.ref('shared/'+sg.id+'/students').off();
+  db.ref('shared/'+sg.id+'/students').off();db.ref('notices/'+sg.id).off();
   students=own.students;groups=own.groups;sg=null;snap={};curG=null;
 }
 function openShared(id,name){
   leave();own={students,groups};sg={id,name};students=[];groups=[];curG=null;snap={};
   home();
+  const me=sg;
+  db.ref('groupIndex/'+id+'/owner').get().then(v=>{me.owner=v.val();if(sg===me&&$('list'))home()});
+  db.ref('notices/'+id).on('value',v=>{me.note=v.val()||'';if(sg===me&&$('list'))home()});
   db.ref('shared/'+id+'/students').on('value',v=>{
     fix({students:v.val()});groups=[];snap={};students.forEach(s=>snap[s.id]=JSON.stringify(s));
     if($('list'))home();
@@ -156,7 +164,7 @@ async function loadIndex(){
 }
 const list=v=>Object.values(v||{}).filter(Boolean);
 function fix(d){
-  students=list(d&&d.students).map(s=>({...s,results:list(s.results),attendance:list(s.attendance),behavior:list(s.behavior)}));
+  students=list(d&&d.students).map(s=>({...s,results:list(s.results),attendance:list(s.attendance),behavior:list(s.behavior),fees:list(s.fees)}));
   groups=list(d&&d.groups);
 }
 async function loadData(id){
@@ -184,7 +192,7 @@ function frame(tab,html){
   document.title=cfg.name;
   $('head').innerHTML=(cfg.logo?`<img src="${esc(cfg.logo)}">`:'')+`<b>${esc(cfg.name)}</b>`;
   $('app').innerHTML=html;
-  $('nav').innerHTML=role?[['home','🏠 হোম',"home()"],['att','✅ হাজিরা',"attendance()"],['set','⚙️ সেটিংস',"step=0;settings()"]].map(n=>`<button class="${tab===n[0]?'on':''}" onclick="${n[2]}">${n[1].replace(' ','<br>')}</button>`).join(''):'';
+  $('nav').innerHTML=role?[['home','🏠 হোম',"home()"],['att','✅ হাজিরা',"attendance()"],['rep','📋 রিপোর্ট',"reports()"],['set','⚙️ সেটিংস',"step=0;settings()"]].map(n=>`<button class="${tab===n[0]?'on':''}" onclick="${n[2]}">${n[1].replace(' ','<br>')}</button>`).join(''):'';
 }
 const firebaseConfig={apiKey:"AIzaSyCoIxlckAZb54nPf_8omQNlzrjHrsm3JSI",authDomain:"student-carry-7204d.firebaseapp.com",databaseURL:"https://student-carry-7204d-default-rtdb.firebaseio.com",projectId:"student-carry-7204d",storageBucket:"student-carry-7204d.firebasestorage.app",messagingSenderId:"138084949473",appId:"1:138084949473:web:a3af9c8e45076f121b46a0",measurementId:"G-F20N9CLXSB"};
 let auth=null,signing=false;
@@ -270,9 +278,8 @@ function home(){
   const t=today(),g=groups.find(x=>x.id===curG);if(!g)curG=null;
   const mine=students.filter(s=>!curG||s.gid===curG);
   const p=mine.filter(s=>s.attendance.some(a=>a.date===t&&a.status==='উপস্থিত')).length;
-  frame('home',`${cfg.notice?`<div class="card">📢 ${esc(cfg.notice)}</div>`:''}
-  <div class="stats"><div><b>${mine.length}</b>স্টুডেন্ট</div><div><b>${p}</b>আজ উপস্থিত</div><div><b>${groups.length}</b>গ্রুপ</div></div>
-  ${sg?`<button class="alt" onclick="leave();home()">← সব গ্রুপ</button><h3>👥 ${esc(sg.name)} (শেয়ার)</h3>`
+  frame('home',`<div class="stats"><div><b>${mine.length}</b>স্টুডেন্ট</div><div><b>${p}</b>আজ উপস্থিত</div><div><b>${groups.length}</b>গ্রুপ</div></div>
+  ${sg?`<button class="alt" onclick="leave();home()">← সব গ্রুপ</button><h3>👥 ${esc(sg.name)} (শেয়ার)</h3>${sg.note?`<div class="card" style="white-space:pre-wrap">📢 ${esc(sg.note)}</div>`:''}${sg.owner===uid?`<button class="alt" onclick="setNotice()">📢 নোটিশ লিখুন / বদলান</button>`:''}`
   :g?`<button class="alt" onclick="curG=null;home()">← সব গ্রুপ</button><h3>👤 ${esc(g.name)}</h3>
   <div class="row"><button class="alt" onclick="renameGroup()">✏️ নাম বদলান</button><button class="red" onclick="delGroup()">গ্রুপ মুছুন</button></div>`
   :`<div class="card"><h3>গ্রুপ</h3><input id="gq" type="search" placeholder="🔍 গ্রুপের নাম লিখে খুঁজুন" oninput="findGroups()"><div id="mine"></div><div id="pub"></div>
@@ -324,7 +331,7 @@ function profile(id){
   <div class="card"><h3>উপস্থিতি ${s.attendance.length?Math.round(pr/s.attendance.length*100)+'%':''}</h3>${rows('attendance',s.attendance,a=>`${esc(a.date)} · ${esc(a.status)}`)}</div>
   <div class="card"><h3>আচরণ: ${avg}/5</h3>${rows('behavior',s.behavior,b=>`⭐${Number(b.rating)} ${esc(b.note)}`)}
   <select id="rt"><option value="5">5 অসাধারণ</option><option value="4">4 ভালো</option><option value="3">3 মোটামুটি</option><option value="2">2 উন্নতি দরকার</option><option value="1">1 খারাপ</option></select><input id="nt" placeholder="মন্তব্য"><button onclick="addBehavior()">যোগ করুন</button></div>
-  <button onclick="window.print()">🖨️ রিপোর্ট প্রিন্ট</button><button class="alt" onclick="openForm(true)">✏️ এডিট</button><button class="red" onclick="removeStudent()">স্টুডেন্ট মুছুন</button>`);
+  ${feeCard(s)}<button onclick="window.print()">🖨️ রিপোর্ট প্রিন্ট</button><button class="alt" onclick="openForm(true)">✏️ এডিট</button><button class="red" onclick="removeStudent()">স্টুডেন্ট মুছুন</button>`);
 }
 function del(t,i){if(confirm('মুছবেন?')){get()[t].splice(i,1);push();profile(cur)}}
 function addResult(){const exam=$('ex').value.trim(),marks=Number($('mk').value),total=Number($('tt').value);if(!exam||total<=0||marks<0||marks>total)return alert('সঠিক তথ্য দিন');get().results.push({exam,marks,total});push();profile(cur)}
@@ -333,12 +340,19 @@ function removeStudent(){if(confirm('সত্যিই মুছবেন?')){s
 
 function attendance(date=today()){
   frame('att',`<div class="card"><h3>হাজিরা</h3><select onchange="curG=Number(this.value)||null;attendance($('ad').value)"><option value="">সব স্টুডেন্ট</option>${groups.map(g=>`<option value="${Number(g.id)}" ${curG===g.id?'selected':''}>${esc(g.name)}</option>`).join('')}</select><input type="date" id="ad" value="${esc(date)}" onchange="attendance(this.value)"><button class="green" onclick="allPresent()">সবাইকে উপস্থিত দিন</button></div>
-  ${students.filter(s=>!curG||s.gid===curG).map(s=>{const a=s.attendance.find(x=>x.date===date)||{};return `<div class="card"><b>${esc(s.name)}</b> <small>রোল ${esc(s.roll)}</small><div class="row">${['উপস্থিত','অনুপস্থিত','ছুটি'].map((v,i)=>`<button class="${a.status===v?['green','red',''][i]:'alt'}" onclick="mark(${s.id},${i})">${v}</button>`).join('')}</div></div>`}).join('')||'<p><small>আগে স্টুডেন্ট যোগ করুন</small></p>'}`);
+  ${students.filter(s=>!curG||s.gid===curG).map(s=>{const a=s.attendance.find(x=>x.date===date)||{};return `<div class="card"><b>${esc(s.name)}</b> <small>রোল ${esc(s.roll)}</small>${a.status==='অনুপস্থিত'?waAbsent(s,date):''}<div class="row">${['উপস্থিত','অনুপস্থিত','ছুটি'].map((v,i)=>`<button class="${a.status===v?['green','red',''][i]:'alt'}" onclick="mark(${s.id},${i})">${v}</button>`).join('')}</div>${a.status==='অনুপস্থিত'&&wa(s)?`<a class="send" target="_blank" href="https://wa.me/${wa(s)}?text=${encodeURIComponent('আসসালামু আলাইকুম। '+s.name+' '+date+' তারিখে অনুপস্থিত ছিল। — '+cfg.name)}">💬 অভিভাবককে জানান</a>`:''}</div>`}).join('')||'<p><small>আগে স্টুডেন্ট যোগ করুন</small></p>'}`);
 }
 function setAtt(s,date,status){s.attendance=s.attendance.filter(a=>a.date!==date);s.attendance.push({date,status})}
 function mark(id,i){const d=$('ad').value,y=scrollY;if(!d)return;setAtt(students.find(s=>s.id===id),d,['উপস্থিত','অনুপস্থিত','ছুটি'][i]);push();attendance(d);scrollTo(0,y)}
 function allPresent(){const d=$('ad').value;if(!d)return;students.filter(s=>!curG||s.gid===curG).forEach(s=>setAtt(s,d,'উপস্থিত'));push();attendance(d)}
 
+function waAbsent(s,date){
+  let n=String(s.whatsapp||s.phone||'').replace(/\D/g,'');if(n.startsWith('01'))n='88'+n;
+  if(!n)return '<br><small>অভিভাবকের নম্বর নেই</small>';
+  const t=`আসসালামু আলাইকুম। আপনার সন্তান ${s.name} (রোল ${s.roll}) ${date} তারিখে অনুপস্থিত ছিল। — ${cfg.name}`;
+  return `<br><a href="https://wa.me/${n}?text=${encodeURIComponent(t)}" target="_blank">💬 অভিভাবককে মেসেজ</a>`;
+}
+function setNotice(){const t=prompt('নোটিশ (খালি রাখলে মুছে যাবে)',sg.note||'');if(t===null)return;db.ref('notices/'+sg.id).set(t.trim()||null).catch(()=>alert('নোটিশ দেওয়া যায়নি। Rules দেখুন।'))}
 function settings(){
   leave();
   frame('set',`<div class="card"><h3>দেখতে কেমন হবে</h3>
@@ -366,17 +380,42 @@ function restore(inp){
 }
 function openAdmin(){
   if(role!=='admin'&&prompt('অ্যাডমিন পাসওয়ার্ড দিন')!==cfg.adminPass)return alert('ভুল পাসওয়ার্ড');
-  frame('set',`<div class="card"><h3>অ্যাপ কন্ট্রোল</h3><input id="an" value="${esc(cfg.name)}" placeholder="অ্যাপের নাম"><small>রঙ</small><input id="ac" type="color" value="${esc(cfg.color)}" style="height:50px"><input id="no" value="${esc(cfg.notice)}" placeholder="নোটিশ (হোমে দেখাবে)"><button onclick="saveCfg()">সেভ করুন</button>
+  frame('set',`<div class="card"><h3>অ্যাপ কন্ট্রোল</h3><input id="an" value="${esc(cfg.name)}" placeholder="অ্যাপের নাম"><small>রঙ</small><input id="ac" type="color" value="${esc(cfg.color)}" style="height:50px"><button onclick="saveCfg()">সেভ করুন</button>
   <small>লোগো</small><input type="file" accept="image/*" onchange="pick(this,d=>{cfg.logo=d;save();openAdmin()})"><button class="alt" onclick="delete cfg.logo;save();openAdmin()">লোগো সরান</button></div>
   <div class="card"><h3>অ্যাডমিন পাসওয়ার্ড</h3><input id="np" placeholder="নতুন পাসওয়ার্ড"><button onclick="changePass()">বদলান</button></div>
   <button class="red" onclick="clearAll()">সব স্টুডেন্ট ডেটা মুছুন</button>`);
   role='admin';
 }
-function saveCfg(){cfg.name=$('an').value.trim()||'Student Carry';cfg.color=$('ac').value;cfg.notice=$('no').value.trim();save();openAdmin();alert('সেভ হয়েছে')}
+function saveCfg(){cfg.name=$('an').value.trim()||'Student Carry';cfg.color=$('ac').value;save();openAdmin();alert('সেভ হয়েছে')}
 function addTeacher(){const user=$('tu').value.trim(),pass=$('tp').value;if(!user||!pass||user.toLowerCase()==='admin'||teachers.some(t=>t.user===user))return alert('অন্য ইউজারনেম ও পাসওয়ার্ড দিন');teachers.push({user,pass});save();openAdmin()}
 function delTeacher(i){if(confirm('মুছবেন?')){teachers.splice(i,1);save();openAdmin()}}
 function changePass(){const p=$('np').value;if(p.length<6)return alert('অন্তত ৬ অক্ষর দিন');cfg.adminPass=p;save();openAdmin();alert('বদলেছে')}
 function clearAll(){if(confirm('সব ডেটা মুছে যাবে। নিশ্চিত?')){students=[];groups=[];push();home()}}
+const month=()=>today().slice(0,7);
+function wa(s){let n=String(s.whatsapp||s.phone||'').replace(/\D/g,'');if(n.startsWith('01'))n='88'+n;return n}
+const shown=()=>students.filter(s=>!curG||s.gid===curG).sort((a,b)=>String(a.roll).localeCompare(String(b.roll),undefined,{numeric:true}));
+const paid=(s,m)=>(s.fees||[]).filter(f=>f.month===m).reduce((t,f)=>t+Number(f.amount),0);
+const back='<button class="alt" onclick="profile(cur)">← ফিরে যান</button><button onclick="window.print()">🖨️ প্রিন্ট / PDF</button>';
+function feeCard(s){return `<div class="card"><h3>ফি / বেতন</h3>${(s.fees||[]).map((f,i)=>`<div class="line"><span>${esc(f.month)} · ৳${Number(f.amount)}</span><button onclick="receipt(${i})">রসিদ</button><button class="red" onclick="del('fees',${i})">×</button></div>`).join('')}
+<input id="fm" type="month" value="${month()}"><input id="fa" type="number" placeholder="টাকার পরিমাণ"><button onclick="addFee()">ফি জমা নিন</button></div>
+<button class="alt" onclick="resultCard()">🏆 রেজাল্ট কার্ড</button><button class="alt" onclick="idCard()">🪪 আইডি কার্ড</button>`}
+function addFee(){const m=$('fm').value,amount=Number($('fa').value);if(!m||!(amount>0))return alert('মাস ও টাকা দিন');(get().fees||(get().fees=[])).push({month:m,amount,date:today()});push();profile(cur)}
+function receipt(i){const s=get(),f=s.fees[i];frame('home',`<div class="card"><h3>${esc(cfg.name)} — ফি রসিদ</h3><p>নাম: ${esc(s.name)}<br>রোল: ${esc(s.roll)} · ক্লাস: ${esc(s.cls)}<br>মাস: ${esc(f.month)}<br>পরিমাণ: ৳${Number(f.amount)}<br>জমার তারিখ: ${esc(f.date)}</p><br><p>স্বাক্ষর: ____________</p></div>${back}`)}
+const grade=p=>p>=80?'A+':p>=70?'A':p>=60?'A-':p>=50?'B':p>=40?'C':p>=33?'D':'F';
+function score(s,exam){const r=s.results.filter(x=>x.exam===exam),m=r.reduce((t,x)=>t+Number(x.marks),0),t=r.reduce((a,x)=>a+Number(x.total),0);return {m,t,p:t?m/t*100:0}}
+function resultCard(){
+  const s=get(),exams=[...new Set(s.results.map(r=>r.exam))];
+  frame('home',`<div class="card"><h3>${esc(cfg.name)} — রেজাল্ট কার্ড</h3><p>${esc(s.name)} · রোল ${esc(s.roll)} · ক্লাস ${esc(s.cls)}</p>
+  <table><tr><th>পরীক্ষা</th><th>নম্বর</th><th>গ্রেড</th><th>মেধাক্রম</th></tr>${exams.map(e=>{const a=score(s,e),rank=1+students.filter(o=>o.cls===s.cls&&o.results.some(r=>r.exam===e)&&score(o,e).p>a.p).length;return `<tr><td>${esc(e)}</td><td>${a.m}/${a.t}</td><td>${grade(a.p)}</td><td>${rank}</td></tr>`}).join('')}</table></div>${back}`);
+}
+function idCard(){const s=get();frame('home',`<div class="card idc"><h3>${esc(cfg.name)}</h3>${av(s,'big')}<h3 style="background:none;color:inherit;margin:0">${esc(s.name)}</h3><p>রোল: ${esc(s.roll)} · ক্লাস: ${esc(s.cls)}<br>রক্তের গ্রুপ: ${esc(s.blood)||'–'}<br>মোবাইল: ${esc(s.phone)||'–'}</p></div>${back}`)}
+function reports(m=month()){
+  const count=(s,v)=>s.attendance.filter(a=>a.date.startsWith(m)&&a.status===v).length,list=shown();
+  frame('rep',`<div class="card"><h3>মাসিক রিপোর্ট: ${esc(m)}</h3><input type="month" value="${esc(m)}" onchange="if(this.value)reports(this.value)">
+  <table><tr><th>রোল</th><th>নাম</th><th>উপস্থিত</th><th>অনুপস্থিত</th><th>ছুটি</th><th>ফি</th></tr>${list.map(s=>`<tr><td>${esc(s.roll)}</td><td>${esc(s.name)}</td><td>${count(s,'উপস্থিত')}</td><td>${count(s,'অনুপস্থিত')}</td><td>${count(s,'ছুটি')}</td><td>${paid(s,m)?'৳'+paid(s,m):'বাকি'}</td></tr>`).join('')}</table>
+  <p>মোট ফি জমা: ৳${list.reduce((t,s)=>t+paid(s,m),0)} · বাকি: ${list.filter(s=>!paid(s,m)).length} জন</p></div><button onclick="window.print()">🖨️ প্রিন্ট / PDF</button>`);
+}
+
 function route(){
   if(location.hash!=='#admin'||!uid)return;
   leave();home();openAdmin();
