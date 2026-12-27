@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Student Carry</title>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--main:#2d6cdf;--bg:#f3f5fa;--card:#fff;--text:#182033;--muted:#6b7385;--line:#e4e8f0}
 body.dark{--bg:#10141d;--card:#1a202c;--text:#eef1f7;--muted:#9aa3b5;--line:#2c3444}
@@ -45,6 +46,30 @@ body.auth main{max-width:420px;padding:36px 16px}
 .g{color:#4285f4;font-weight:800;margin-right:8px}
 .msg{min-height:1.4em;margin:8px 0 0;color:#d64545}.msg.ok{color:#1f9d55}
 button:disabled{opacity:.6}
+/* নতুন ডিজাইন */
+body{font-family:'Hind Siliguri',system-ui,sans-serif;line-height:1.5;--bg:#eef1f8;--line:#dfe4ef}
+body.dark{--bg:#0e1320;--card:#182032;--line:#2a3550}
+header{background:linear-gradient(135deg,var(--main),color-mix(in srgb,var(--main),#0b1440 45%));padding:22px 20px 46px;border-radius:0 0 28px 28px}
+header img{width:46px;height:46px;border:2px solid #fff6}header b{font-size:24px}
+main{margin-top:-30px;padding-bottom:110px}
+body.auth main{margin-top:0}
+.card{border-radius:20px;padding:18px 16px;margin-bottom:14px;box-shadow:0 6px 20px #1b2a5a12}
+h3{font-size:19px}
+input,select,textarea{border-width:1.5px;border-radius:14px;padding:13px 14px}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--main);box-shadow:0 0 0 4px color-mix(in srgb,var(--main),transparent 82%)}
+button{border-radius:14px;cursor:pointer;transition:transform .1s}
+button:active{transform:scale(.97)}
+button:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+.stats{gap:0;background:var(--card);border-radius:20px;box-shadow:0 10px 26px #1b2a5a22;margin-bottom:14px;padding:6px 0}
+.stats div{background:none;border:0;border-radius:0;font-size:14px;color:var(--muted)}
+.stats div+div{border-left:1px solid var(--line)}
+.stats b{font-size:28px;line-height:1.3}
+.bar{border-radius:18px;padding:12px 14px;cursor:pointer;box-shadow:0 3px 10px #1b2a5a0f}
+.bar small{margin-left:auto}.bar div small{margin:0}
+.av{border:2px solid color-mix(in srgb,var(--main),transparent 70%)}
+nav{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:536px;margin:auto;border:1px solid var(--line);border-radius:22px;padding:6px;box-shadow:0 10px 30px #0003}
+nav button{text-align:center;padding:6px;font-size:13px;line-height:1.6}
+nav button.on{background:color-mix(in srgb,var(--main),transparent 88%);border-radius:16px}
 @media print{header,nav,button,input,select,textarea{display:none}}
 </style>
 </head>
@@ -159,7 +184,7 @@ function frame(tab,html){
   document.title=cfg.name;
   $('head').innerHTML=(cfg.logo?`<img src="${esc(cfg.logo)}">`:'')+`<b>${esc(cfg.name)}</b>`;
   $('app').innerHTML=html;
-  $('nav').innerHTML=role?[['home','🏠 হোম',"home()"],['att','✅ হাজিরা',"attendance()"],['set','⚙️ সেটিংস',"step=0;settings()"]].map(n=>`<button class="${tab===n[0]?'on':''}" onclick="${n[2]}">${n[1]}</button>`).join(''):'';
+  $('nav').innerHTML=role?[['home','🏠 হোম',"home()"],['att','✅ হাজিরা',"attendance()"],['set','⚙️ সেটিংস',"step=0;settings()"]].map(n=>`<button class="${tab===n[0]?'on':''}" onclick="${n[2]}">${n[1].replace(' ','<br>')}</button>`).join(''):'';
 }
 const firebaseConfig={apiKey:"AIzaSyCoIxlckAZb54nPf_8omQNlzrjHrsm3JSI",authDomain:"student-carry-7204d.firebaseapp.com",databaseURL:"https://student-carry-7204d-default-rtdb.firebaseio.com",projectId:"student-carry-7204d",storageBucket:"student-carry-7204d.firebasestorage.app",messagingSenderId:"138084949473",appId:"1:138084949473:web:a3af9c8e45076f121b46a0",measurementId:"G-F20N9CLXSB"};
 let auth=null,signing=false;
@@ -237,7 +262,7 @@ function start(){
     say('তথ্য আনা হচ্ছে…',true);
     try{
       if(!await loadData(u.uid))return;
-      inside=true;role='user';document.body.classList.remove('auth');home();
+      inside=true;role='user';document.body.classList.remove('auth');home();route();
     }catch(e){await auth.signOut();say('তথ্য আনা যায়নি। ইন্টারনেট ও Database Rules দেখুন।')}
   });
 }
@@ -316,7 +341,6 @@ function allPresent(){const d=$('ad').value;if(!d)return;students.filter(s=>!cur
 
 function settings(){
   leave();
-  const path=['বাংলাদেশ','রেসিডেন্সিয়াল','অ্যাটেন্টিভ','অ্যাডমিন'];
   frame('set',`<div class="card"><h3>দেখতে কেমন হবে</h3>
   <button class="alt" onclick="cfg.dark=!cfg.dark;save();settings()">🌙 ডার্ক মোড: ${cfg.dark?'চালু':'বন্ধ'}</button>
   <button class="alt" onclick="cfg.large=!cfg.large;save();settings()">🔠 বড় লেখা: ${cfg.large?'চালু':'বন্ধ'}</button></div>
@@ -324,7 +348,6 @@ function settings(){
   <button class="alt" onclick="exportCsv()">📊 এক্সেল (CSV) ডাউনলোড</button>
   <button class="alt" onclick="backup()">💾 ব্যাকআপ ডাউনলোড</button>
   <small>ব্যাকআপ ফাইল থেকে ফেরত আনুন</small><input type="file" accept=".json" onchange="restore(this)"></div>
-  <div class="card">${path.slice(0,step+1).map((p,i)=>`<button class="alt" onclick="${i<3?`step=Math.max(step,${i+1});settings()`:'openAdmin()'}">${p} ›</button>`).join('')}</div>
   <button class="red" onclick="logout()">লগআউট</button>`);
 }
 function download(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text]));a.download=name;a.click()}
@@ -354,6 +377,12 @@ function addTeacher(){const user=$('tu').value.trim(),pass=$('tp').value;if(!use
 function delTeacher(i){if(confirm('মুছবেন?')){teachers.splice(i,1);save();openAdmin()}}
 function changePass(){const p=$('np').value;if(p.length<6)return alert('অন্তত ৬ অক্ষর দিন');cfg.adminPass=p;save();openAdmin();alert('বদলেছে')}
 function clearAll(){if(confirm('সব ডেটা মুছে যাবে। নিশ্চিত?')){students=[];groups=[];push();home()}}
+function route(){
+  if(location.hash!=='#admin'||!uid)return;
+  leave();home();openAdmin();
+  history.replaceState(null,'',location.pathname);
+}
+addEventListener('hashchange',route);
 start();
 </script>
 </body>
